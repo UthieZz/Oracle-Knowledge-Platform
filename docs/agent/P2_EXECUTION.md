@@ -155,11 +155,11 @@ At the end of each run:
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
-| Studio/API contract | PARTIALLY DOCUMENTED | Endpoint alignment is documented; add contract tests and verify frontend build. |
+| Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build not yet recorded. |
 | AuthGate/Firebase authorization | NOT VERIFIED | Locate current AuthGate/rules/tests; use emulator where supported. |
 | Regression/full-suite verification | NOT VERIFIED FOR P2 | Run and record the exact required suites. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Implemented and verified `tests/test_p2_e2e_workflow.py` (4 passed) locking the supported local workflow from source event through KnowledgePackage IR v2, SQLite persistence, and ContextGateway retrieval with evidence continuity and cross-scope isolation. Documentation checkpoint updated to match.
+**Last completed action:** Added `tests/test_p2_studio_api_contract.py` (8 passed) locking Studio ↔ local OKC API response shapes. Fixed latent crash in upload endpoint (`_set_job` duplicate argument). Documented TS interface mismatch. Runtime map updated.
 
-**Next action:** Expand the runtime/consumer/contract map for remaining unknowns (full importer/exporter/retriever inventory, AuthGate/Firebase wiring, legacy API consumers), then add Studio/API contract tests and record full regression results.
+**Next action:** Record full Python regression suite results, verify Studio typecheck/build, and locate/verify AuthGate/Firebase emulator coverage. Expand remaining unknowns only if new evidence appears.

@@ -126,7 +126,7 @@ Snapshot recovery, deletion detection after restarts, source identity, event lif
 ### P2 — Architecture reconciliation & full-workflow verification
 **Status:** IN PROGRESS. Current-main ownership decisions are documented and the runtime entry-point matrix has been seeded. The local-folder Connect vertical slice is independently verified through package accumulation, SQLite export and lexical search; this is not yet proof of the complete Studio/AuthGate/ContextGateway workflow.
 **Completed documentation (2026-11-28):** `docs/agent/P2_EXECUTION.md` defines scope, invariants, execution protocol and closure criteria. `docs/P2_RUNTIME_ENTRYPOINTS.md` records known entry points, owners, contracts and explicit unknowns.
-**Next:** resolve the remaining runtime call graph; trace actual persistence → retrieval/ContextGateway; verify provenance/timestamps, tenant/silo isolation and permission behavior at real boundaries; align Studio/API/AuthGate/Firebase; add only the missing integration tests; run and record regression, full Python and Studio build verification.
+**Next:** record full Python regression + Studio typecheck/build; verify AuthGate/Firebase emulator coverage. Local workflow, ContextGateway isolation, and Studio/API response shapes are now locked by tests (`tests/test_p2_e2e_workflow.py` 4 passed; `tests/test_p2_studio_api_contract.py` 8 passed). Upload endpoint crash fixed.
 **Acceptance:** all criteria in `docs/agent/P2_EXECUTION.md` are reproducibly evidenced. P2 must not be marked 100% from documentation or local-pilot tests alone.
 
 ### P3 — Local pilot operability

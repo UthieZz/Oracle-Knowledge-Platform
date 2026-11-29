@@ -150,7 +150,6 @@ def import_upload():
 
     _set_job(
         job_id,
-        job_id=job_id,
         status="idle",
         progress=0,
         message="Uploaded; awaiting compile",

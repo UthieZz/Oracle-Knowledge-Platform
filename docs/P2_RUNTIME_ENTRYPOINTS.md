@@ -38,7 +38,14 @@ The current Studio service sends:
 - compile: `job_id`, `tenant_id`, `silo_id`;
 - status: `job_id` query parameter.
 
-The local server exposes the matching routes. This is route-level alignment only. It does not prove authorization, trusted scope derivation, or parity with the legacy `src/studio/api_server.py`.
+The local server exposes the matching routes. Contract locked by `tests/test_p2_studio_api_contract.py` (8 passed):
+
+- Upload returns `{job_id, status, message}` only. The TypeScript `IngestResponse` interface currently declares additional fields (`file_path`, `tenant_id`, `silo_id`) that the server does **not** return. Scope is stored on the job record and used by the compile pipeline; it is not echoed in the upload response.
+- Status returns `{job_id, status, progress, message}` (plus optional `strict_permissions`), matching the client `PipelineStatus` interface.
+- Compile returns `{job_id, status}` and rejects missing/unknown job_id.
+- Client-supplied tenant/silo is accepted and stored; omitted values fall back to env or hard defaults (`tenant_default` / `silo_default`). This remains local-pilot behavior, not authenticated isolation.
+
+A latent crash in the upload path (`_set_job` called with duplicate `job_id` argument) was fixed so the endpoint is executable. This is route-level + response-shape alignment only. It does not prove authorization, trusted scope derivation, or parity with the legacy `src/studio/api_server.py`.
 
 ### Connect → canonical package
 

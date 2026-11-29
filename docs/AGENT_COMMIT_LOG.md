@@ -1,3 +1,11 @@
+## 2026-11-29 — Lock Studio/API contract and fix upload crash
+
+- Problem: Studio `apiService.ts` expected endpoints existed, but no test locked response shapes. Upload path crashed on every real request (`_set_job` called with duplicate `job_id` argument). TS `IngestResponse` declared fields the server does not return.
+- Change: Added `tests/test_p2_studio_api_contract.py` (upload success/reject, compile guards, status shape, default scope). Removed redundant keyword in `okc/server/app.py` upload call site. Updated `docs/P2_RUNTIME_ENTRYPOINTS.md` and `docs/agent/P2_EXECUTION.md` checkpoint.
+- Verification: `python -m pytest tests/test_p2_studio_api_contract.py tests/test_local_server_status.py` → 15 passed. No IR or permission contract change. Local pilot remains unauthenticated client-scope.
+- Status: P2 remains IN PROGRESS. Studio/API response shapes now verified; AuthGate/Firebase emulator, full-suite regression, and Studio build still open.
+- Next: record full Python suite and Studio typecheck/build; continue AuthGate verification.
+
 ## 2026-11-29 — Realign autonomous agent objective to sequential gated completion
 
 - Problem: Scheduled automation targeted broad “finish all P’s” pressure, which encourages hallucinated completion, placeholder overwrites, and architecture churn.
