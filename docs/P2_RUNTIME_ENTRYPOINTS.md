@@ -1,6 +1,6 @@
 # P2 Runtime Entry Points & Ownership Matrix
 
-**Last inspected:** 2026-11-28  
+**Last inspected:** 2026-11-29  
 **Source of truth:** Current `main` source. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
 
 ## Runtime map
@@ -25,9 +25,9 @@
 | Package accumulator | `okc/connect/knowledge_accumulator.py` | Native Python | Applies SyncEvents to persisted living KnowledgePackage. | Active; Connect test suites. |
 | Canonical package model | `okc/models/knowledge_package.py` | Python / Pydantic | Canonical IR for Connect vertical slice. | Active canonical model; ownership record. |
 | Legacy package model | `src/models/knowledge_package.py` | Python | Distinct model used by legacy compiler/importers. | Legacy model; not used by Connect. Do not merge without migration evidence. |
-| Export/persistence adapters | `okc/exporters/` and related registered plugins | Native Python | Publish package to supported stores (local pilot includes SQLite). | Active; enumerate exact adapters and schemas during P2. |
-| Retrieval / ContextGateway | `okc/` retrieval/context modules | Native Python | Expected downstream evidence boundary. | Exact active entry point and end-to-end linkage remain to be verified; inspect code/tests before naming a canonical route. |
-| AuthGate / Firebase rules | Studio/auth and Firebase config paths | Browser + Firebase | Identity, permission and data access policy. | Existence and deployed behavior not established by this map; locate current files and emulator tests. |
+| Export/persistence adapters | `okc/exporters/sqlite_exporter.py` (and related registered plugins) | Native Python | Publish package to supported stores. Local pilot path uses SQLiteExporter → SQLiteKnowledgeReader. | Active; verified end-to-end by `tests/test_p2_e2e_workflow.py`. |
+| Retrieval / ContextGateway | `okc/agent/retrievers.py` (KnowledgePackageRetriever) + `okc/agent/context_gateway.py` (ContextGateway) | Native Python | Downstream evidence boundary. Accepts AgentContextRequest (tenant/silo/task); returns scoped ContextItems with evidence_ids and provenance. | Active; end-to-end linkage verified by `tests/test_p2_e2e_workflow.py` (cross-scope isolation locked; no mocks on boundary). |
+| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Deployed Firebase rule behavior and emulator tests remain unverified. |
 
 ## Known contracts and boundaries
 
@@ -63,10 +63,10 @@ Tests already cover source create/update/delete, tenant/silo metadata on events/
 
 ## Explicit unknowns for P2
 
-1. Full list of current importers, exporters, retrievers and ContextGateway implementations, including exact call graph and public interfaces.
-2. Whether EvidenceSpan IDs and source timestamps are retained through the actual selected persistence and retrieval path.
-3. Whether the local server's request scope is trusted, authenticated, and isolated; current code accepts request scope values and falls back to defaults.
-4. Whether Studio AuthGate is enforced by the backend and Firebase rules at every relevant read path.
+1. ~~Full list of current importers, exporters, retrievers and ContextGateway implementations~~ **Resolved (code inventory):** okc importers = `json_importer`, `text_importer`; okc exporters = `sqlite_exporter`; src importers = `chatgpt`, `gemini`, `grok`. Retriever = `okc.agent.retrievers.KnowledgePackageRetriever`; gateway = `okc.agent.context_gateway.ContextGateway`. End-to-end path locked by `tests/test_p2_e2e_workflow.py`.
+2. ~~EvidenceSpan IDs and source timestamps through persistence/retrieval~~ **Resolved:** locked by `tests/test_p2_e2e_workflow.py`.
+3. Whether the local server's request scope is trusted, authenticated, and isolated; current code accepts request scope values and falls back to defaults. **Still open:** local pilot is intentionally client-supplied scope + defaults.
+4. ~~Studio AuthGate existence~~ **Resolved in code:** AuthGate is mounted; local mode bypasses auth; non-local uses claims. **Still open:** emulator/deployed Firebase rule verification and backend enforcement of the same claims.
 5. Whether any Pyodide/browser-Python execution surface exists in current configuration. Do not assert one without code evidence.
 6. Whether the legacy API server has active consumers beyond historical UI paths.
 
