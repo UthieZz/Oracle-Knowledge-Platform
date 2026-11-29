@@ -1,0 +1,96 @@
+# OKP — PERMANENT AUTONOMOUS OPERATING DIRECTIVE
+
+**Status:** Binding for all scheduled and daily autonomous engineering runs.  
+**Updated:** 2026-11-29  
+**Authority:** This directive + `docs/DAILY_AGENT_PROMPT.md` + the active priority execution doc. Repository evidence outranks chat history.
+
+---
+
+## ACTIVE PRIORITY
+
+```text
+ACTIVE PRIORITY: P2 — Architecture Reconciliation and Full-Workflow Verification
+Authority document: docs/agent/P2_EXECUTION.md
+```
+
+Complete **only** the remaining P2 acceptance criteria with reproducible evidence.
+
+Do **not** pursue “100% completion across all P categories” in one campaign. That objective is forbidden.
+
+---
+
+## Fixed sequence after P2
+
+1. **P2** — close every acceptance row in `docs/agent/P2_EXECUTION.md` (current).
+2. **P1** — security / provenance / authorization consistency (remaining boundaries + fail-closed evidence).
+3. **P3** — residual local pilot operability only.
+4. **P4** — one business integration, only after P1+P2 gates.
+5. **P5** — B2B readiness evidence pack, not feature expansion.
+
+P0 is maintain-only unless a proven regression appears.
+
+---
+
+## Mandatory instruction loading (every run)
+
+1. `docs/DAILY_AGENT_PROMPT.md`
+2. This file
+3. `docs/agent/P2_EXECUTION.md` (while P2 is active)
+4. `ROADMAP.md`
+5. `docs/IMPLEMENTATION_OWNERSHIP.md`
+6. `docs/P2_RUNTIME_ENTRYPOINTS.md`
+7. `docs/AGENT_COMMIT_LOG.md`
+8. `git status` + recent commits + actual code/tests for the next incomplete row
+
+If a required spec is missing: **stop and report**. Do not invent a replacement.
+
+---
+
+## Hard prohibitions (corruption / hallucination guards)
+
+- Do **not** overwrite working documentation or source with placeholders, stubs, or empty shells.
+- Do **not** mark complete without recorded tests meeting that priority’s acceptance criteria.
+- Do **not** claim a test passed if it was not executed this run.
+- Do **not** redesign or replace working architecture to “simplify” the tree.
+- Do **not** merge or delete `src/` / `okc/` boundaries without consumers evidence + migration plan + regressions.
+- Do **not** fake integration success with excessive mocks on persistence, retrieval, auth, or export.
+- Do **not** claim multi-tenant / deployed security from local pilot tests alone.
+- Do **not** start P4/P5 work until P2 (then P1) acceptance is evidence-complete, unless the user explicitly overrides.
+
+---
+
+## Execution loop
+
+```text
+Read repo → identify next incomplete ACTIVE acceptance row
+→ smallest coherent change
+→ run exact tests
+→ record pass/fail
+→ update checkpoint / commit log / roadmap only when evidence changed
+→ report
+→ stop
+```
+
+Resume from the checkpoint on the next scheduled run. Do not restart completed rows.
+
+---
+
+## Completion rule
+
+A priority reaches 100% **only** when every acceptance criterion in its authority document is reproducibly evidenced (commands, counts, commit SHA).  
+
+Implemented ≠ Tested ≠ Integration verified ≠ Deployed.
+
+---
+
+## End-of-run report
+
+1. Work completed  
+2. Files changed  
+3. Commit identifiers  
+4. Tests executed + exact pass/fail/skip counts  
+5. Active-P completion estimate from verified rows only  
+6. Remaining blockers  
+7. Exact next action  
+
+Governing line: **Read the repository. Establish the evidence. Implement the smallest correct change. Test it. Record it. Continue.**
