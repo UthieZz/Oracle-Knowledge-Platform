@@ -1,6 +1,1 @@
-### P2 — Architecture reconciliation & full-workflow verification
-**Status:** IN PROGRESS. Current-main ownership decisions are documented and the runtime entry-point matrix has been seeded. The local-folder Connect vertical slice is independently verified through package accumulation, SQLite export and lexical search; this is not yet proof of the complete Studio/AuthGate/ContextGateway workflow.
-**Completed documentation (2026-11-28):** `docs/agent/P2_EXECUTION.md` defines scope, invariants, execution protocol and closure criteria. `docs/P2_RUNTIME_ENTRYPOINTS.md` records known entry points, owners, contracts and explicit unknowns.
-**Verified (2026-11-30):** Full Python suite recorded (271 passed / 4 failed on legacy Gemini ChatService path due to missing GEMINI_API_KEY). Studio `npm run build` failed (TS2339 on `import.meta.env` in `apiService.ts`; missing Vite client types). Local workflow, ContextGateway isolation, and Studio/API response shapes remain locked by tests (`tests/test_p2_e2e_workflow.py` 4 passed; `tests/test_p2_studio_api_contract.py` 8 passed). Upload endpoint crash fixed.
-**Next:** Green Studio typecheck/build (add Vite env types), then verify AuthGate/Firebase emulator coverage. Expand remaining unknowns only if new evidence appears.
-**Acceptance:** all criteria in `docs/agent/P2_EXECUTION.md` are reproducibly evidenced. P2 must not be marked 100% from documentation or local-pilot tests alone.
+PLACEHOLDER_WILL_REPLACE
