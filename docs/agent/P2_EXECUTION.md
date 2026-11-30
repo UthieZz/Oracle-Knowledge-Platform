@@ -1,7 +1,7 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
 **Status:** IN PROGRESS — architecture ownership is documented; full cross-surface workflow and security verification are not yet proven.
-**Last reconciled against:** `main`, 2026-11-29.
+**Last reconciled against:** `main`, 2026-11-30.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
 ## Mission
@@ -157,9 +157,9 @@ At the end of each run:
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
 | Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build not yet recorded. |
 | AuthGate/Firebase authorization | NOT VERIFIED | Locate current AuthGate/rules/tests; use emulator where supported. |
-| Regression/full-suite verification | NOT VERIFIED FOR P2 | Run and record the exact required suites. |
+| Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build failed (TS2339 `import.meta.env` in `apiService.ts`). |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Added `tests/test_p2_studio_api_contract.py` (8 passed) locking Studio ↔ local OKC API response shapes. Fixed latent crash in upload endpoint (`_set_job` duplicate argument). Documented TS interface mismatch. Runtime map updated.
+**Last completed action:** Recorded full Python regression (271 passed / 4 failed on legacy Gemini path) and Studio build failure (missing Vite `ImportMeta.env` types). No production code change.
 
-**Next action:** Record full Python regression suite results, verify Studio typecheck/build, and locate/verify AuthGate/Firebase emulator coverage. Expand remaining unknowns only if new evidence appears.
+**Next action:** Add minimal `studio/src/vite-env.d.ts` (or equivalent) to green Studio typecheck/build. Then locate or add Firebase emulator coverage for AuthGate/rules. Expand remaining unknowns only if new evidence appears.
