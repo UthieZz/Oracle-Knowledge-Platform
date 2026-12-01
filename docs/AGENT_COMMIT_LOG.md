@@ -1,3 +1,12 @@
+## 2026-12-01 — Record Studio local SQLite / Firestore boundary decision and route discrepancy
+
+- Problem: A chat-level architecture decision needed to be persisted for autonomous coding/audit agents. Current repository evidence showed the local SQLite data mode, Firestore alternative, SQLite reader, and Studio routing already exist; the earlier proposal to defer all SQLite Studio work would have contradicted current main.
+- Change: Added `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. Decision: preserve the existing local-first SQLite mode and Firestore alternative; do not add another database, reader, or Flask service; complete the existing local API boundary by verifying and implementing the dashboard, knowledge-object, and search routes if still absent. Explicitly limit local AuthGate bypass/client-supplied scope to single-user local pilot use. Added the ADR to mandatory agent instruction loading and synchronized P2 execution, runtime map, roadmap, and stage documentation.
+- Source inspection: `studio/src/services/knowledgeStore.ts` defaults to LocalApiStore and retains Firestore mode; `localApiStore.ts` calls dashboard, knowledge-objects, search, health; `okc/server/sqlite_reader.py` implements scoped reads; inspected `okc/server/app.py` registers upload, compile, pipeline-status, health but not the three Studio read routes. `src/studio/api_server.py` has similarly named legacy routes and is not the configured okc server.
+- Verification: Documentation and source inspection only. No production code changed and no tests were run in this documentation update. Route absence must be reconfirmed by the next implementation agent against its current checkout.
+- Status: ADR accepted. P2 remains IN PROGRESS; local Studio HTTP read contract is an explicit next action. Firebase emulator/deployed authorization remains a separate security gate.
+- Next: Verify the three route registrations, reuse SQLiteKnowledgeReader to implement missing Flask routes, and add HTTP tests matching localApiStore.ts.
+
 ## 2026-12-01 — Reconfirm P2 e2e and record persistent environment block on rules test
 
 - Problem: Prior checkpoint listed AuthGate/Firebase emulator as blocked by JDK 21. Need to reconfirm current state and close any newly resolvable unknowns.
