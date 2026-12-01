@@ -17,8 +17,9 @@
 | `main.py` | `src/controllers`, `src/ui` | Python desktop/Qt | Legacy desktop UI. | Legacy-active; ownership record. |
 | Gemini importer | `src/importers/gemini_importer.py` | Native Python | Legacy importer maps into `src.models`. | Functional legacy surface per ownership record; migration not approved. |
 | Studio ImportPage | `studio/src` | Browser | User-facing import workflow. | Active consumer; inspect current page and auth wiring during P2. |
-| Studio API client | `studio/src/services/apiService.ts` | Browser | Calls `POST /api/import/upload`, `POST /api/compile`, `GET /api/pipeline/status`; sends tenant/silo fields. | Active client; contract counterpart is `okc/server/app.py`. Client-supplied scope is not authorization proof. |
-| Local OKC API | `okc/server/app.py` | Native Python / Flask | Receives upload, starts compile thread, reports job state, exports SQLite and indexes HybridRAG in pipeline. | Active local API. No evidence here of authenticated multi-tenant authorization. |
+| Studio API client | `studio/src/services/apiService.ts` | Browser | Calls `POST /api/import/upload`, `POST /api/compile`, `GET /api/pipeline/status`; sends tenant/silo fields. | Active import/compile client; contract counterpart is `okc/server/app.py`. Client-supplied scope is not authorization proof. |
+| Studio knowledge client | `studio/src/services/knowledgeStore.ts`, `studio/src/services/localApiStore.ts` | Browser | Defaults to local mode; calls `GET /api/dashboard`, `GET /api/knowledge-objects`, `POST /api/search`, and `GET /api/health`; Firestore alternative selected by `VITE_OKP_DATA_MODE=firestore`. | Active. Current source inspection found the first three read routes absent from `okc/server/app.py`; see ADR-0001 and P2.3. |
+| Local OKC API | `okc/server/app.py` | Native Python / Flask | Receives upload, starts compile thread, reports job state, exports SQLite and indexes HybridRAG in pipeline; exposes health. | Active local API. At 2026-12-01 inspection, dashboard/knowledge-objects/search routes expected by `LocalApiStore` were not registered. No evidence here of authenticated multi-tenant authorization. |
 | Legacy Studio API | `src/studio/api_server.py` | Native Python / Flask | Legacy dashboard, upload, compile, search/chat endpoints backed by `src.services`. | Legacy-active; no active code consumers found outside historical docs (2026-12-01 scan). Not interchangeable with the OKC API. |
 | Connect connector | `okc/connect/local_folder_connector.py` | Native Python | Emits create/update/delete SyncEvents with source and scope metadata. | Active; tests in `tests/test_local_folder_connector.py`. |
 | Durable queue | `okc/connect/sync_engine.py` | Native Python + SQLite | Enqueues/deduplicates events and processes queue through callback. | Active; Connect test suites. |
@@ -30,6 +31,13 @@
 | AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Emulator execution blocked by environment (JDK 21 required by firebase-tools; agent has OpenJDK 17). Deployed behavior still unverified. |
 
 ## Known contracts and boundaries
+
+### Studio local SQLite data boundary
+
+The binding decision is `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. `KnowledgeStore` defaults to `LocalApiStore`; `VITE_OKP_DATA_MODE=firestore` selects `FirestoreService`. `SQLiteKnowledgeReader` already performs parameterized tenant/silo-scoped reads. However, the three read routes expected by `LocalApiStore` were absent from the inspected `okc/server/app.py` on 2026-12-01. Do not infer that a class-level reader test or the legacy `src/studio/api_server.py` routes prove the active local API works. Confirm route registrations and add Flask HTTP tests.
+
+Local mode intentionally bypasses Firebase AuthGate and uses local tenant/silo configuration. This is single-user/local-pilot behavior, not authenticated business multi-tenancy. The Firestore mode's Firebase claims/rules remain separately subject to emulator/deployed verification.
+
 
 ### Studio ↔ local API
 
