@@ -19,7 +19,7 @@
 | Studio ImportPage | `studio/src` | Browser | User-facing import workflow. | Active consumer; inspect current page and auth wiring during P2. |
 | Studio API client | `studio/src/services/apiService.ts` | Browser | Calls `POST /api/import/upload`, `POST /api/compile`, `GET /api/pipeline/status`; sends tenant/silo fields. | Active client; contract counterpart is `okc/server/app.py`. Client-supplied scope is not authorization proof. |
 | Local OKC API | `okc/server/app.py` | Native Python / Flask | Receives upload, starts compile thread, reports job state, exports SQLite and indexes HybridRAG in pipeline. | Active local API. No evidence here of authenticated multi-tenant authorization. |
-| Legacy Studio API | `src/studio/api_server.py` | Native Python / Flask | Legacy dashboard, upload, compile, search/chat endpoints backed by `src.services`. | Legacy-active/consumer status needs caller check before retirement. Not interchangeable with the OKC API. |
+| Legacy Studio API | `src/studio/api_server.py` | Native Python / Flask | Legacy dashboard, upload, compile, search/chat endpoints backed by `src.services`. | Legacy-active; no active code consumers found outside historical docs (2026-12-01 scan). Not interchangeable with the OKC API. |
 | Connect connector | `okc/connect/local_folder_connector.py` | Native Python | Emits create/update/delete SyncEvents with source and scope metadata. | Active; tests in `tests/test_local_folder_connector.py`. |
 | Durable queue | `okc/connect/sync_engine.py` | Native Python + SQLite | Enqueues/deduplicates events and processes queue through callback. | Active; Connect test suites. |
 | Package accumulator | `okc/connect/knowledge_accumulator.py` | Native Python | Applies SyncEvents to persisted living KnowledgePackage. | Active; Connect test suites. |
@@ -27,7 +27,7 @@
 | Legacy package model | `src/models/knowledge_package.py` | Python | Distinct model used by legacy compiler/importers. | Legacy model; not used by Connect. Do not merge without migration evidence. |
 | Export/persistence adapters | `okc/exporters/sqlite_exporter.py` (and related registered plugins) | Native Python | Publish package to supported stores. Local pilot path uses SQLiteExporter → SQLiteKnowledgeReader. | Active; verified end-to-end by `tests/test_p2_e2e_workflow.py`. |
 | Retrieval / ContextGateway | `okc/agent/retrievers.py` (KnowledgePackageRetriever) + `okc/agent/context_gateway.py` (ContextGateway) | Native Python | Downstream evidence boundary. Accepts AgentContextRequest (tenant/silo/task); returns scoped ContextItems with evidence_ids and provenance. | Active; end-to-end linkage verified by `tests/test_p2_e2e_workflow.py` (cross-scope isolation locked; no mocks on boundary). |
-| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Emulator execution blocked by environment (JDK 21 required by firebase-tools). Deployed behavior still unverified. |
+| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Emulator execution blocked by environment (JDK 21 required by firebase-tools; agent has OpenJDK 17). Deployed behavior still unverified. |
 
 ## Known contracts and boundaries
 
@@ -74,8 +74,8 @@ Tests already cover source create/update/delete, tenant/silo metadata on events/
 2. ~~EvidenceSpan IDs and source timestamps through persistence/retrieval~~ **Resolved:** locked by `tests/test_p2_e2e_workflow.py`.
 3. Whether the local server's request scope is trusted, authenticated, and isolated; current code accepts request scope values and falls back to defaults. **Still open:** local pilot is intentionally client-supplied scope + defaults.
 4. ~~Studio AuthGate existence~~ **Resolved in code:** AuthGate is mounted; local mode bypasses auth; non-local uses claims. **Still open:** emulator/deployed Firebase rule verification and backend enforcement of the same claims.
-5. Whether any Pyodide/browser-Python execution surface exists in current configuration. Do not assert one without code evidence.
-6. Whether the legacy API server has active consumers beyond historical UI paths.
+5. ~~Whether any Pyodide/browser-Python execution surface exists in current configuration.~~ **Resolved (2026-12-01 scan):** no Pyodide references in code, config, or build files.
+6. ~~Whether the legacy API server has active consumers beyond historical UI paths.~~ **Resolved (2026-12-01 scan):** no active code consumers found outside historical docs.
 
 ## Inspection protocol
 
