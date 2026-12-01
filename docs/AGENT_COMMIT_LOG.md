@@ -1,3 +1,11 @@
+## 2026-12-01 — Green Studio typecheck/build with Vite env types
+
+- Problem: Studio `npm run build` failed with TS2339 on `import.meta.env` in `apiService.ts` because no `ImportMeta` declaration existed.
+- Change: Added `studio/src/vite-env.d.ts` with standard Vite client reference plus optional `VITE_API_BASE_URL`, `VITE_OKP_TENANT_ID`, `VITE_OKP_SILO_ID`. Updated P2 checkpoint. No production runtime change.
+- Verification: `cd studio && npm run build` → exit 0 (tsc succeeded, vite built). No IR or permission contract change. Full Python suite not re-run (prior record stands).
+- Status: P2 remains IN PROGRESS. Studio build now green. AuthGate/Firebase emulator still open.
+- Next: locate or add Firebase emulator coverage for AuthGate/rules.
+
 ## 2026-11-30 — Record full Python regression and Studio build results
 
 - Problem: P2 checkpoint listed full-suite regression and Studio typecheck/build as not yet recorded.

@@ -155,11 +155,11 @@ At the end of each run:
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
-| Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build not yet recorded. |
+| Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
 | AuthGate/Firebase authorization | NOT VERIFIED | Locate current AuthGate/rules/tests; use emulator where supported. |
-| Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build failed (TS2339 `import.meta.env` in `apiService.ts`). |
+| Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Recorded full Python regression (271 passed / 4 failed on legacy Gemini path) and Studio build failure (missing Vite `ImportMeta.env` types). No production code change.
+**Last completed action:** Added `studio/src/vite-env.d.ts` declaring `ImportMetaEnv` / `ImportMeta`. Studio `npm run build` (tsc && vite build) now exits 0. No production code or contract change.
 
-**Next action:** Add minimal `studio/src/vite-env.d.ts` (or equivalent) to green Studio typecheck/build. Then locate or add Firebase emulator coverage for AuthGate/rules. Expand remaining unknowns only if new evidence appears.
+**Next action:** Locate or add Firebase emulator coverage for AuthGate/rules. Expand remaining unknowns only if new evidence appears.
