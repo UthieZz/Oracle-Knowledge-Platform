@@ -1,6 +1,6 @@
-# OKP Stage — 2026-11-28
+# OKP Stage — 2026-12-01
 
-**Basis:** Current main, reconciled 2026-12-01. Studio `knowledgeStore` defaults to local API (`VITE_OKP_DATA_MODE=local`) and preserves Firestore via `VITE_OKP_DATA_MODE=firestore`; `SQLiteKnowledgeReader` exists and is tenant/silo scoped. However, the inspected `okc/server/app.py` does not register the `/api/dashboard`, `/api/knowledge-objects`, or `/api/search` routes called by `LocalApiStore`. Treat the Studio local read path as incomplete until those Flask HTTP routes are implemented and tested. AuthGate skips Firebase in local mode; this is single-user/local-pilot behavior only. ImportPage accepts `.json,.txt,.md`. See ADR-0001 and P2 execution.
+**Basis:** Current `main`, reconciled 2026-12-01 after the Studio local read-route implementation. `knowledgeStore` defaults to the local API and preserves Firestore as an explicit alternative. `okc/server/app.py` now registers `/api/dashboard`, `/api/knowledge-objects`, and `/api/search` using `SQLiteKnowledgeReader`; `tests/test_p2_studio_read_routes.py` contains seven Flask client tests, and the implementation commit records 19 passing tests across the read-route, P2 workflow, and API-contract suites. This verifies the local read contract only. AuthGate still bypasses Firebase in local mode, and the local API trusts caller-supplied tenant/silo scope; this is single-user/local-pilot behavior, not authenticated multi-tenant security. ImportPage accepts `.json,.txt,.md`. See ADR-0001 and P2 execution.
 
 ## Knowledge Core
 - Canonical KnowledgePackage (okc/models) is the sole IR.
@@ -17,7 +17,7 @@
 ## Local OKC server (okc/server/app.py)
 - Upload/compile path honors OKP_STRICT_PERMISSIONS for HybridRAG index and SQLite export.
 - Read path: SQLiteKnowledgeReader serves dashboard, knowledge-objects, search (tenant/silo scoped).
-- /api/health reports readiness details including sqlite_readable.
+- /api/health reports readiness details including upload-directory writability, database-parent writability, and whether the configured SQLite file exists.
 - Entry point wired: `python run.py server` launches the server expected by studio (default 127.0.0.1:5000). Studio Vite remains separate (`python run.py studio`).
 - Studio: KnowledgeStore routes Dashboard / KO browser / Search / Chat retrieval to local API by default; FirestoreService preserved for VITE_OKP_DATA_MODE=firestore.
 
@@ -31,6 +31,8 @@
 - Deterministic suite green. 38 passed. No deviation from locked contracts.
 
 ## Next
-P0: journal reliability locked. Block 2 local Studio read path landed. Prefer remaining P1 delivery boundary or full flask-backed HTTP verification of the new routes. Do not treat unit suite green as B2B readiness.
+P0 Connect reliability is improved but not fully closed: malformed JSON/top-level-incomplete pending journals are quarantined and stale `.pending.tmp` files are cleaned, but the current code does not validate the structure of a syntactically valid journal's `events` list before replay. Missing events can be treated as an empty batch and followed by snapshot promotion; malformed event entries can raise during replay and leave the journal blocking subsequent polls. Keep this as an escalation-only reliability finding; do not patch it as housekeeping.
+
+P2 remains active. The Studio local read routes are implemented and have recorded HTTP-test evidence, but Firebase rules emulator execution remains blocked by the JDK 21 environment requirement. Also close the malformed-search-input test gap and clarify source-timestamp semantics and the SQLite-to-ContextGateway retrieval boundary before claiming full P2 acceptance. Do not treat local route tests as authorization or B2B readiness.
 
 **Not claimed:** production-grade multi-tenant authorization, full fail-closed default, B2B readiness, or runtime-verified Studio/Firestore deployment.
