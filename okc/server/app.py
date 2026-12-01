@@ -31,6 +31,7 @@ from werkzeug.utils import secure_filename
 from okc.compiler.passes.attachment_processing_pass import AttachmentProcessingPass
 from okc.plugins import PluginRegistryError, default_okc_registry
 from okc.search.hybrid_rag import HybridRAGEngine
+from okc.server.sqlite_reader import SQLiteKnowledgeReader
 
 UPLOAD_DIR = Path(os.environ.get("OKC_UPLOAD_DIR", "uploads/okc"))
 DB_PATH = os.environ.get("OKC_SQLITE_PATH", "okp_local.db")
@@ -284,6 +285,53 @@ def health():
     with _jobs_lock:
         payload["active_jobs_count"] = len(_jobs)
     return jsonify(payload)
+
+
+
+
+def _get_reader() -> SQLiteKnowledgeReader:
+    """Return a reader bound to the current configured SQLite path."""
+    return SQLiteKnowledgeReader(DB_PATH)
+
+
+@app.get("/api/dashboard")
+def dashboard():
+    """Local Studio dashboard stats. Fail-closed on missing scope."""
+    tenant_id = (request.args.get("tenant_id") or "").strip()
+    silo_id = (request.args.get("silo_id") or "").strip()
+    reader = _get_reader()
+    stats = reader.get_dashboard_stats(tenant_id, silo_id)
+    return jsonify(stats)
+
+
+@app.get("/api/knowledge-objects")
+def knowledge_objects():
+    """List knowledge objects for the given tenant/silo. Fail-closed on missing scope."""
+    tenant_id = (request.args.get("tenant_id") or "").strip()
+    silo_id = (request.args.get("silo_id") or "").strip()
+    try:
+        limit = int(request.args.get("limit") or 100)
+    except ValueError:
+        limit = 100
+    reader = _get_reader()
+    objects = reader.list_knowledge_objects(tenant_id, silo_id, limit=limit)
+    return jsonify({"objects": objects, "count": len(objects)})
+
+
+@app.post("/api/search")
+def search():
+    """Lexical search scoped to tenant/silo. Fail-closed on missing scope or empty query."""
+    body = request.get_json(silent=True) or {}
+    tenant_id = (body.get("tenant_id") or "").strip()
+    silo_id = (body.get("silo_id") or "").strip()
+    query = (body.get("query") or "").strip()
+    try:
+        limit = int(body.get("limit") or 50)
+    except (TypeError, ValueError):
+        limit = 50
+    reader = _get_reader()
+    results = reader.search(tenant_id, silo_id, query, limit=limit)
+    return jsonify({"results": results, "count": len(results)})
 
 
 def main() -> None:

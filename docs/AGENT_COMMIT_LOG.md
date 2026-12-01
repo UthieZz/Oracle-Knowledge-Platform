@@ -70,3 +70,11 @@
 - Verification: Rules source inspected (root and studio/firestore.rules identical). Emulator execution attempted via `npx firebase emulators:exec --only firestore "node --test ..."` → blocked by Java version requirement (firebase-tools requires JDK 21+; current environment has none). Test is implemented but not executed.
 - Status: P2 remains IN PROGRESS. Rules unit test added; emulator coverage still unverified due to environment constraint.
 - Next: Run the rules test under a JDK 21+ environment or Firebase emulator with Java 21. Continue expanding remaining runtime unknowns only if new evidence appears.
+
+## 2026-12-01 — Implement and HTTP-test Studio local read routes
+
+- Problem: `localApiStore.ts` expects `GET /api/dashboard`, `GET /api/knowledge-objects`, and `POST /api/search`. Inspected `okc/server/app.py` registered only upload/compile/status/health. ADR-0001 required closing this discrepancy by reusing the existing `SQLiteKnowledgeReader` without adding another reader or server.
+- Change: Added three routes in `okc/server/app.py` that extract tenant/silo (query or JSON body), instantiate `SQLiteKnowledgeReader` against configured `OKC_SQLITE_PATH`, and return the exact shapes consumed by `LocalApiStore`. Missing/empty scope or empty search query returns empty collections (fail-closed). Added `tests/test_p2_studio_read_routes.py` covering scoped success, cross-scope empty, missing-scope fail-closed, empty query, and empty-DB cases.
+- Verification: `python -m pytest tests/test_p2_studio_read_routes.py tests/test_p2_e2e_workflow.py tests/test_p2_studio_api_contract.py -q` → 19 passed. No IR, permission, or canonical model change. Local pilot remains unauthenticated client-scope.
+- Status: P2 remains IN PROGRESS. Local Studio read HTTP contract is now verified. AuthGate/Firebase emulator remains unverified due to JDK 21 environment constraint.
+- Next: Execute rules unit test under JDK 21+ environment.

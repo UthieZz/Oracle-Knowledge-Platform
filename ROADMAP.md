@@ -5,6 +5,7 @@
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
 
 ## Recent verified advances (2026-12-01)
+- Studio local read routes: implemented `/api/dashboard`, `/api/knowledge-objects`, `/api/search` in `okc/server/app.py` reusing `SQLiteKnowledgeReader`. Locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed scope and cross-tenant isolation confirmed at HTTP boundary.
 - Studio typecheck/build: added `studio/src/vite-env.d.ts` so `import.meta.env` is typed. `cd studio && npm run build` (tsc && vite build) exits 0. No production code or contract change.
 - P2 e2e reconfirmed: `tests/test_p2_e2e_workflow.py` 4 passed. AuthGate/Firebase rules emulator still blocked (JDK 21 required; agent env has OpenJDK 17; package install restricted).
 
@@ -24,8 +25,8 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
 **Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-01). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
-**Gaps:** `LocalApiStore` expects `/api/dashboard`, `/api/knowledge-objects`, and `/api/search`; these routes were absent from inspected `okc/server/app.py` on 2026-12-01, despite the existing `SQLiteKnowledgeReader` and Studio data-mode router. Confirm and close with Flask HTTP tests under ADR-0001. Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase emulator execution remains blocked by JDK 21 requirement in agent environment.
-**Next:** Verify current route registrations; implement missing routes by reusing the existing reader and configured SQLite path; add HTTP tests matching `localApiStore.ts`. Then execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Maintain ownership map and checkpoint.
+**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase emulator execution remains blocked by JDK 21 requirement in agent environment.
+**Next:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
