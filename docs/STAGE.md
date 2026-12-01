@@ -1,6 +1,6 @@
 # OKP Stage — 2026-11-28
 
-**Basis:** Current main. Block 2: Studio local read path unified with SQLiteExporter. `SQLiteKnowledgeReader` + `/api/dashboard`, `/api/knowledge-objects`, `/api/search` on okc server; Studio `knowledgeStore` defaults to local API (`VITE_OKP_DATA_MODE=local`). AuthGate skips Firebase in local mode. ImportPage accepts `.json,.txt,.md`. Reader empty-DB + tenant isolation locked by tests (Flask HTTP tests skip when flask absent). Connect reliability and IR unchanged.
+**Basis:** Current main, reconciled 2026-12-01. Studio `knowledgeStore` defaults to local API (`VITE_OKP_DATA_MODE=local`) and preserves Firestore via `VITE_OKP_DATA_MODE=firestore`; `SQLiteKnowledgeReader` exists and is tenant/silo scoped. However, the inspected `okc/server/app.py` does not register the `/api/dashboard`, `/api/knowledge-objects`, or `/api/search` routes called by `LocalApiStore`. Treat the Studio local read path as incomplete until those Flask HTTP routes are implemented and tested. AuthGate skips Firebase in local mode; this is single-user/local-pilot behavior only. ImportPage accepts `.json,.txt,.md`. See ADR-0001 and P2 execution.
 
 ## Knowledge Core
 - Canonical KnowledgePackage (okc/models) is the sole IR.
