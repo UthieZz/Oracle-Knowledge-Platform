@@ -1,3 +1,11 @@
+## 2026-12-01 — Reconfirm P2 e2e and record persistent environment block on rules test
+
+- Problem: Prior checkpoint listed AuthGate/Firebase emulator as blocked by JDK 21. Need to reconfirm current state and close any newly resolvable unknowns.
+- Change: Re-ran `tests/test_p2_e2e_workflow.py` (4 passed). Confirmed OpenJDK 17 present; openjdk-21 install blocked by sandbox permissions. No Pyodide references in code/config. Legacy `src/studio/api_server.py` only referenced in historical docs. Updated P2 checkpoint and runtime map. No production code change.
+- Verification: `python -m pytest tests/test_p2_e2e_workflow.py -v` → 4 passed in 0.18s. Emulator not executed (JDK 21 unavailable). No IR or permission contract change.
+- Status: P2 remains IN PROGRESS. Local workflow reconfirmed. AuthGate/Firebase emulator remains unverified due to environment constraint.
+- Next: Execute rules unit test under JDK 21+ environment.
+
 ## 2026-12-01 — Green Studio typecheck/build with Vite env types
 
 - Problem: Studio `npm run build` failed with TS2339 on `import.meta.env` in `apiService.ts` because no `ImportMeta` declaration existed.
