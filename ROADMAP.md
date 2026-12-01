@@ -23,9 +23,9 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, and tenant/silo isolation at retrieval are VERIFIED (reconfirmed 2026-12-01). Studio/API response shapes VERIFIED. Studio build green. Full-suite regression recorded.
-**Gaps:** AuthGate/Firebase emulator execution (unit test added; blocked by JDK 21 in agent env). Client-supplied scope remains local-pilot only. Remaining runtime unknowns.
-**Next:** Execute studio/tests/firestore.rules.test.mjs under JDK 21+ emulator. Maintain ownership map and checkpoint.
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-01). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
+**Gaps:** `LocalApiStore` expects `/api/dashboard`, `/api/knowledge-objects`, and `/api/search`; these routes were absent from inspected `okc/server/app.py` on 2026-12-01, despite the existing `SQLiteKnowledgeReader` and Studio data-mode router. Confirm and close with Flask HTTP tests under ADR-0001. Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase emulator execution remains blocked by JDK 21 requirement in agent environment.
+**Next:** Verify current route registrations; implement missing routes by reusing the existing reader and configured SQLite path; add HTTP tests matching `localApiStore.ts`. Then execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
