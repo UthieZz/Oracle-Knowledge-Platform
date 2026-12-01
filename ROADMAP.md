@@ -6,6 +6,7 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 
 ## Recent verified advances (2026-12-01)
 - Studio typecheck/build: added `studio/src/vite-env.d.ts` so `import.meta.env` is typed. `cd studio && npm run build` (tsc && vite build) exits 0. No production code or contract change.
+- P2 e2e reconfirmed: `tests/test_p2_e2e_workflow.py` 4 passed. AuthGate/Firebase rules emulator still blocked (JDK 21 required; agent env has OpenJDK 17; package install restricted).
 
 ## Recent verified advances (2026-11-30)
 - Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`; GEMINI_API_KEY missing on legacy ChatService). P2 path unaffected.
@@ -22,7 +23,7 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, and tenant/silo isolation at retrieval are VERIFIED. Studio/API response shapes VERIFIED. Studio build green. Full-suite regression recorded.
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, and tenant/silo isolation at retrieval are VERIFIED (reconfirmed 2026-12-01). Studio/API response shapes VERIFIED. Studio build green. Full-suite regression recorded.
 **Gaps:** AuthGate/Firebase emulator execution (unit test added; blocked by JDK 21 in agent env). Client-supplied scope remains local-pilot only. Remaining runtime unknowns.
 **Next:** Execute studio/tests/firestore.rules.test.mjs under JDK 21+ emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
