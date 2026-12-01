@@ -16,10 +16,11 @@ Before making any change, read and obey:
 2. `docs/agent/AUTONOMOUS_OPERATING_DIRECTIVE.md` (if present)
 3. `ROADMAP.md`
 4. The active priority execution doc (e.g. `docs/agent/P2_EXECUTION.md` while P2 is active)
-5. `docs/IMPLEMENTATION_OWNERSHIP.md`
-6. `docs/P2_RUNTIME_ENTRYPOINTS.md` (when touching runtime/ownership)
-7. `docs/AGENT_COMMIT_LOG.md`
-8. Current `git status`, recent commits, and the actual files under test
+5. `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` (binding Studio storage/data-mode decision)
+6. `docs/IMPLEMENTATION_OWNERSHIP.md`
+7. `docs/P2_RUNTIME_ENTRYPOINTS.md` (when touching runtime/ownership)
+8. `docs/AGENT_COMMIT_LOG.md`
+9. Current `git status`, recent commits, and the actual files under test
 
 **Repository/runtime evidence outranks** older conversation history, generated plans, prior agent reports, and AI suggestions.
 
@@ -76,6 +77,8 @@ Work only the next incomplete P2 acceptance row. Do not start P1/P3/P4/P5 implem
 - Prefer deterministic processing when sufficient.
 - AI may enrich knowledge but cannot replace traceability.
 - Do not rewrite the compiler/IR to solve unrelated product problems.
+- Follow `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`: preserve the existing local SQLite Studio path and Firestore alternative; complete the missing local read API contract rather than adding another database, reader, or Flask service.
+- Local-mode AuthGate bypass is single-user/local-pilot behavior only; never represent it as authenticated multi-tenant security.
 - `okc/` owns the Connect local-folder pilot and local OKC API.
 - `src/` remains legacy owner until a separately evidenced migration is approved.
 - Do not merge, delete, or redirect legacy modules without consumers map + migration plan + regression coverage.
