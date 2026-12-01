@@ -156,10 +156,10 @@ At the end of each run:
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
 | Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
-| AuthGate/Firebase authorization | NOT VERIFIED | Locate current AuthGate/rules/tests; use emulator where supported. |
+| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+). |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Added `studio/src/vite-env.d.ts` declaring `ImportMetaEnv` / `ImportMeta`. Studio `npm run build` (tsc && vite build) now exits 0. No production code or contract change.
+**Last completed action:** Added `studio/tests/firestore.rules.test.mjs` locking core AuthGate/rules behaviors (unauth/missing-claim deny, matching-claim/admin allow, write deny). Emulator run blocked by Java 21 requirement.
 
-**Next action:** Locate or add Firebase emulator coverage for AuthGate/rules. Expand remaining unknowns only if new evidence appears.
+**Next action:** Execute the rules unit test under a JDK 21+ environment. Maintain ownership map and checkpoint.

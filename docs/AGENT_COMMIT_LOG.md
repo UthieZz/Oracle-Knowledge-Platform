@@ -45,3 +45,11 @@
 - Verification: Documentation reconciled against current-main `README.md`, `docs/IMPLEMENTATION_OWNERSHIP.md`, `okc/server/app.py`, `studio/src/services/apiService.ts`, `src/studio/api_server.py`, `tests/test_local_folder_connector.py`, current roadmap and commit log. No runtime code or test behavior changed; no test suite claimed as run.
 - Status: P2 remains IN PROGRESS. The local pilot verification does not establish full Studio/AuthGate/ContextGateway security or deployed multi-tenant isolation.
 - Next: complete source-backed runtime call graph, then trace persistence-to-retrieval and implement the missing integration assertions.
+
+## 2026-12-01 — Add Firestore rules unit test for AuthGate coverage
+
+- Problem: AuthGate/Firebase authorization remained NOT VERIFIED. No emulator/rules tests existed.
+- Change: Added `studio/tests/firestore.rules.test.mjs` locking unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, and write deny. Installed `@firebase/rules-unit-testing` and `firebase-tools` as devDependencies. No production code or contract change.
+- Verification: Rules source inspected (root and studio/firestore.rules identical). Emulator execution attempted via `npx firebase emulators:exec --only firestore "node --test ..."` → blocked by Java version requirement (firebase-tools requires JDK 21+; current environment has none). Test is implemented but not executed.
+- Status: P2 remains IN PROGRESS. Rules unit test added; emulator coverage still unverified due to environment constraint.
+- Next: Run the rules test under a JDK 21+ environment or Firebase emulator with Java 21. Continue expanding remaining runtime unknowns only if new evidence appears.

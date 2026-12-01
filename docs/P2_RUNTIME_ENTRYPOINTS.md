@@ -1,6 +1,6 @@
 # P2 Runtime Entry Points & Ownership Matrix
 
-**Last inspected:** 2026-11-29  
+**Last inspected:** 2026-12-01  
 **Source of truth:** Current `main` source. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
 
 ## Runtime map
@@ -27,7 +27,7 @@
 | Legacy package model | `src/models/knowledge_package.py` | Python | Distinct model used by legacy compiler/importers. | Legacy model; not used by Connect. Do not merge without migration evidence. |
 | Export/persistence adapters | `okc/exporters/sqlite_exporter.py` (and related registered plugins) | Native Python | Publish package to supported stores. Local pilot path uses SQLiteExporter → SQLiteKnowledgeReader. | Active; verified end-to-end by `tests/test_p2_e2e_workflow.py`. |
 | Retrieval / ContextGateway | `okc/agent/retrievers.py` (KnowledgePackageRetriever) + `okc/agent/context_gateway.py` (ContextGateway) | Native Python | Downstream evidence boundary. Accepts AgentContextRequest (tenant/silo/task); returns scoped ContextItems with evidence_ids and provenance. | Active; end-to-end linkage verified by `tests/test_p2_e2e_workflow.py` (cross-scope isolation locked; no mocks on boundary). |
-| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Deployed Firebase rule behavior and emulator tests remain unverified. |
+| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Emulator execution blocked by environment (JDK 21 required by firebase-tools). Deployed behavior still unverified. |
 
 ## Known contracts and boundaries
 

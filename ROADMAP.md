@@ -23,8 +23,8 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
 **Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, and tenant/silo isolation at retrieval are VERIFIED. Studio/API response shapes VERIFIED. Studio build green. Full-suite regression recorded.
-**Gaps:** AuthGate/Firebase authorization (emulator or deployed evidence). Client-supplied scope remains local-pilot only. Remaining runtime unknowns.
-**Next:** Locate or add Firebase emulator coverage for AuthGate/rules. Maintain ownership map and checkpoint.
+**Gaps:** AuthGate/Firebase emulator execution (unit test added; blocked by JDK 21 in agent env). Client-supplied scope remains local-pilot only. Remaining runtime unknowns.
+**Next:** Execute studio/tests/firestore.rules.test.mjs under JDK 21+ emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
