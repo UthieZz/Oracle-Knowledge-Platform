@@ -1,7 +1,7 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
 **Status:** IN PROGRESS — architecture ownership is documented; full cross-surface workflow and security verification are not yet proven.
-**Last reconciled against:** `main`, 2026-11-30.
+**Last reconciled against:** `main`, 2026-12-01.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
 ## Mission
@@ -150,16 +150,16 @@ At the end of each run:
 
 | Workstream | Status | Evidence / next action |
 |---|---|---|
-| Runtime ownership | PARTIALLY DOCUMENTED | `docs/IMPLEMENTATION_OWNERSHIP.md` + `docs/P2_RUNTIME_ENTRYPOINTS.md`; expand remaining unknowns (importers/exporters list, AuthGate wiring, legacy API consumers). |
-| Local source-to-package path | VERIFIED | `tests/test_local_folder_connector.py`, `scripts/verify_local_pilot.py`, and `tests/test_p2_e2e_workflow.py` (4 passed). |
+| Runtime ownership | PARTIALLY DOCUMENTED | `docs/IMPLEMENTATION_OWNERSHIP.md` + `docs/P2_RUNTIME_ENTRYPOINTS.md`; expand remaining unknowns. |
+| Local source-to-package path | VERIFIED | `tests/test_local_folder_connector.py`, `scripts/verify_local_pilot.py`, and `tests/test_p2_e2e_workflow.py` (4 passed, reconfirmed 2026-12-01). |
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
 | Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
-| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+). |
+| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+; current has OpenJDK 17; package install blocked by sandbox). |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Added `studio/tests/firestore.rules.test.mjs` locking core AuthGate/rules behaviors (unauth/missing-claim deny, matching-claim/admin allow, write deny). Emulator run blocked by Java 21 requirement.
+**Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed). Confirmed persistent environment block on Firebase rules emulator (JDK 21 required, OpenJDK 17 present, install blocked). No Pyodide code/config evidence. Legacy `src/studio/api_server.py` referenced only in historical docs.
 
-**Next action:** Execute the rules unit test under a JDK 21+ environment. Maintain ownership map and checkpoint.
+**Next action:** Execute `studio/tests/firestore.rules.test.mjs` under a JDK 21+ environment (or equivalent emulator). Document any remaining runtime unknowns only with new evidence.
