@@ -21,6 +21,8 @@ P2 is not a rewrite or a mandate to merge `src/` and `okc/`. The current dual-su
 7. Prefer deterministic processing. AI enrichment must not replace source traceability.
 8. Do not delete, merge, or redirect legacy modules merely to make the tree look simpler. Require evidence of no remaining consumers, a migration plan, and regression coverage first.
 9. Do not claim deployed authorization or B2B readiness from unit tests or local pilot verification alone.
+10. Studio local SQLite mode and Firestore alternative are retained as already implemented; follow `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. Do not create another database, reader, or Flask service.
+11. Local AuthGate bypass is single-user/local-pilot behavior only, not multi-tenant authorization.
 
 ## Verified repository baseline (2026-11-28)
 
@@ -84,7 +86,9 @@ Do not invent classes, fields, endpoint behavior, or expected response shapes. I
 
 ### P2.3 — Studio, API, identity and permission alignment
 
-Trace the actual Studio flow from user action through `apiService.ts`, `okc/server/app.py`, package/persistence, and retrieval. Separately identify the legacy `src/studio/api_server.py` route set and its consumers.
+Read `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` before changing this area. Trace the actual Studio flow through `knowledgeStore.ts`, `localApiStore.ts`, `apiService.ts`, `okc/server/app.py`, SQLite persistence/read, and retrieval. Separately identify the legacy `src/studio/api_server.py` route set and its consumers.
+
+**Known source discrepancy (2026-12-01):** `localApiStore.ts` calls `GET /api/dashboard`, `GET /api/knowledge-objects`, and `POST /api/search`. `okc/server/sqlite_reader.py` implements the scoped read operations, but the inspected `okc/server/app.py` registers only upload, compile, pipeline-status, and health routes; the three Studio read routes are absent. `src/studio/api_server.py` has similarly named legacy routes but is not a substitute for the configured `okc` server. Confirm this against current source at the start of the task, then implement and HTTP-test the missing routes if still absent. Reuse the existing reader and configured SQLite DB path; do not add another reader/database/server.
 
 Verify:
 - request/response contracts match on both sides;
@@ -155,11 +159,11 @@ At the end of each run:
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
-| Studio/API contract | VERIFIED (response shapes) | `tests/test_p2_studio_api_contract.py` (8 passed). Upload/status/compile shapes locked. Known mismatch: TS IngestResponse declares fields the server does not return. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
+| Studio/API contract | PARTIALLY VERIFIED | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). `localApiStore.ts` expects dashboard/knowledge-objects/search routes that were absent from inspected `okc/server/app.py` on 2026-12-01; add Flask HTTP coverage and verify Studio contracts. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
 | AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+; current has OpenJDK 17; package install blocked by sandbox). |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
 **Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed). Confirmed persistent environment block on Firebase rules emulator (JDK 21 required, OpenJDK 17 present, install blocked). No Pyodide code/config evidence. Legacy `src/studio/api_server.py` referenced only in historical docs.
 
-**Next action:** Execute `studio/tests/firestore.rules.test.mjs` under a JDK 21+ environment (or equivalent emulator). Document any remaining runtime unknowns only with new evidence.
+**Next action:** First close the local Studio read-path discrepancy in ADR-0001: verify the three route registrations against current source, implement missing routes by reusing `SQLiteKnowledgeReader`, and add Flask HTTP contract tests. Then continue Firebase rules emulator verification under JDK 21+; do not conflate local-pilot route completion with authenticated multi-tenant security.
