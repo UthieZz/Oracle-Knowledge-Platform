@@ -36,11 +36,12 @@ P0 is maintain-only unless a proven regression appears.
 1. `docs/DAILY_AGENT_PROMPT.md`
 2. This file
 3. `docs/agent/P2_EXECUTION.md` (while P2 is active)
-4. `ROADMAP.md`
-5. `docs/IMPLEMENTATION_OWNERSHIP.md`
-6. `docs/P2_RUNTIME_ENTRYPOINTS.md`
-7. `docs/AGENT_COMMIT_LOG.md`
-8. `git status` + recent commits + actual code/tests for the next incomplete row
+4. `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` (binding Studio storage/data-mode decision)
+5. `ROADMAP.md`
+6. `docs/IMPLEMENTATION_OWNERSHIP.md`
+7. `docs/P2_RUNTIME_ENTRYPOINTS.md`
+8. `docs/AGENT_COMMIT_LOG.md`
+9. `git status` + recent commits + actual code/tests for the next incomplete row
 
 If a required spec is missing: **stop and report**. Do not invent a replacement.
 
@@ -55,6 +56,7 @@ If a required spec is missing: **stop and report**. Do not invent a replacement.
 - Do **not** merge or delete `src/` / `okc/` boundaries without consumers evidence + migration plan + regressions.
 - Do **not** fake integration success with excessive mocks on persistence, retrieval, auth, or export.
 - Do **not** claim multi-tenant / deployed security from local pilot tests alone.
+- Follow `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`; do not remove the existing local SQLite mode or introduce duplicate storage/API infrastructure. Verify and close its missing HTTP read routes first.
 - Do **not** start P4/P5 work until P2 (then P1) acceptance is evidence-complete, unless the user explicitly overrides.
 
 ---
