@@ -1,3 +1,11 @@
+## 2026-12-03 — Autonomous run 2: reconfirm P2 tests; Firebase emulator still blocked
+
+- Problem: Scheduled execution must load current docs, reconfirm evidence, and continue from checkpoint. AuthGate/Firebase rules emulator is the remaining open verification item.
+- Change: Cloned main (622e6974). Confirmed OpenJDK 17.0.20.1. `apt` openjdk-21 install blocked by sandbox (setgroups/permission denied). No production code change.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py -q` → 4 passed in 0.24s. `PYTHONPATH=. python -m pytest tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → 15 passed. Emulator not executed (JDK 21 unavailable; prior attempts failed with firebase-tools Java <21 requirement). No IR or permission contract change.
+- Status: P2 remains IN PROGRESS. Local workflow, Studio local HTTP contract, and isolation assertions reconfirmed. AuthGate/Firebase emulator remains unverified due to persistent agent-environment JDK constraint.
+- Next: Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Do not mark AuthGate verified from rules source or unit-test presence alone.
+
 ## 2026-12-03 — Autonomous run: reconfirm P2 tests; Firebase emulator still blocked
 
 - Problem: Scheduled execution must load current docs, reconfirm evidence, and continue from checkpoint. AuthGate/Firebase rules emulator is the remaining open verification item.
