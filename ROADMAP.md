@@ -1,8 +1,11 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
 
-**Updated:** 2026-12-01
+**Updated:** 2026-12-03
 **Basis:** Current-main source, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
+
+## Recent verified advances (2026-12-03)
+- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` 4 passed; Studio route + contract tests 15 passed. No production code change. Firebase rules emulator still blocked (JDK 21 required; agent environment has OpenJDK 17; openjdk-21 install blocked by sandbox permissions).
 
 ## Recent verified advances (2026-12-01)
 - Studio local read routes: implemented `/api/dashboard`, `/api/knowledge-objects`, `/api/search` in `okc/server/app.py` reusing `SQLiteKnowledgeReader`. Locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed scope and cross-tenant isolation confirmed at HTTP boundary.
@@ -24,7 +27,7 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-01). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-03). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
 **Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase emulator execution remains blocked by JDK 21 requirement in agent environment.
 **Next:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
