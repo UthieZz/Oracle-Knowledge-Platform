@@ -78,7 +78,7 @@ Required assertions, where the corresponding contract exists:
 - EvidenceSpan IDs, source identifiers and source timestamps survive every transformation that claims to preserve them;
 - tenant and silo values are retained and used in scope filtering;
 - a tenant or silo cannot retrieve another scope's evidence;
-- missing or unassigned scope fails closed at a security-sensitive retrieval boundary, returning the established insufficient-evidence result (including `reason: "insufficient_evidence"`) where that is the actual API contract;
+- missing or unassigned scope fails closed at a security-sensitive retrieval boundary, returning the established insufficient-evidence result (including `reason: \"insufficient_evidence\"`) where that is the actual API contract;
 - explicit `read=false` is always excluded; missing permission is excluded when strict mode is enabled;
 - no root/unscoped collection fallback bypasses tenant/silo filtering.
 
@@ -160,10 +160,10 @@ At the end of each run:
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
 | Studio/API contract | VERIFIED (local read path) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. Reconfirmed 15 passed on 2026-12-03. |
-| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+; current has OpenJDK 17; package install blocked by sandbox). Reconfirmed blocked 2026-12-03. |
+| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs. Emulator starts with portable JDK 21 (Temurin 21.0.5). Rules-unit-testing fails with \"Service firestore is not available\" (SDK service registration issue in test app; known class of Firebase SDK/rules-unit-testing problems). Not verified. |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed in 0.24s) and Studio route/contract tests (15 passed) on main at 622e6974. Environment has OpenJDK 17.0.20.1; openjdk-21 install blocked by sandbox (setgroups). Emulator not executed (JDK 21 unavailable). No production code change.
+**Last completed action:** Cloned main (8086cada). Downloaded portable Temurin JDK 21.0.5; emulator starts successfully. Reconfirmed P2 Python tests 19 passed. Rules test fails with service registration error. No production code change.
 
-**Next action:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Do not mark AuthGate/Firebase authorization verified from rules source or unit-test presence alone.
+**Next action:** Resolve rules-unit-testing \"Service firestore is not available\" in agent environment (version alignment or modular setup fix) so `studio/tests/firestore.rules.test.mjs` can execute under the emulator. Do not mark AuthGate verified from rules source alone.
