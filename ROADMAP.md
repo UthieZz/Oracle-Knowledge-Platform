@@ -5,7 +5,7 @@
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
 
 ## Recent verified advances (2026-12-03)
-- P2 local workflow reconfirmed on main (622e6974, then 2dd39eac): `tests/test_p2_e2e_workflow.py` 4 passed in 0.24s; Studio contract/read routes 15 passed. No production code change. Firebase rules emulator still blocked (JDK 21 required by firebase-tools; agent environment has OpenJDK 17.0.20.1; openjdk-21 install blocked by sandbox permissions).
+- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` + Studio routes 19 passed. Portable Temurin JDK 21.0.5 allows Firebase emulator to start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration issue). No production code change.
 
 ## Recent verified advances (2026-12-01)
 - Studio local read routes: implemented `/api/dashboard`, `/api/knowledge-objects`, `/api/search` in `okc/server/app.py` reusing `SQLiteKnowledgeReader`. Locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed scope and cross-tenant isolation confirmed at HTTP boundary.
@@ -28,8 +28,8 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
 **Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-03). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
-**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase emulator execution remains blocked by JDK 21 requirement in agent environment.
-**Next:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Maintain ownership map and checkpoint.
+**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase rules unit test execution blocked by rules-unit-testing "Service firestore is not available" (SDK registration) even with JDK 21 emulator.
+**Next:** Resolve rules-unit-testing service registration so `studio/tests/firestore.rules.test.mjs` executes under emulator. Maintain ownership map and checkpoint.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
