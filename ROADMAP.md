@@ -5,7 +5,7 @@
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
 
 ## Recent verified advances (2026-12-03)
-- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` 4 passed; Studio route + contract tests 15 passed. No production code change. Firebase rules emulator still blocked (JDK 21 required; agent environment has OpenJDK 17; openjdk-21 install blocked by sandbox permissions).
+- P2 local workflow reconfirmed on main (930441c7): `tests/test_p2_e2e_workflow.py` 4 passed. No production code change. Firebase rules emulator still blocked (JDK 21 required; agent environment has OpenJDK 17; openjdk-21 install blocked by sandbox permissions).
 
 ## Recent verified advances (2026-12-01)
 - Studio local read routes: implemented `/api/dashboard`, `/api/knowledge-objects`, `/api/search` in `okc/server/app.py` reusing `SQLiteKnowledgeReader`. Locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed scope and cross-tenant isolation confirmed at HTTP boundary.
