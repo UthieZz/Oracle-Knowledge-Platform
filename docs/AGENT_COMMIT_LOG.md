@@ -1,3 +1,11 @@
+## 2026-12-03 — Reconfirm P2 local workflow tests in agent environment
+
+- Problem: Scheduled run must establish current evidence and continue from checkpoint. Firebase rules emulator remains the open AuthGate item.
+- Change: Cloned main (87492b73). Re-ran P2 tests. Confirmed OpenJDK 17; apt openjdk-21 blocked by sandbox (setgroups/permission). No production code change.
+- Verification: `python -m pytest tests/test_p2_e2e_workflow.py -q` → 4 passed in 0.18s. `python -m pytest tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → 15 passed. Emulator not executed (JDK 21 unavailable). No IR or permission contract change.
+- Status: P2 remains IN PROGRESS. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, tenant/silo isolation at retrieval, and Studio local read HTTP contract reconfirmed. AuthGate/Firebase emulator remains unverified due to persistent environment constraint.
+- Next: Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Do not mark AuthGate verified from rules source alone.
+
 ## 2026-12-01 — Record Studio local SQLite / Firestore boundary decision and route discrepancy
 
 - Problem: A chat-level architecture decision needed to be persisted for autonomous coding/audit agents. Current repository evidence showed the local SQLite data mode, Firestore alternative, SQLite reader, and Studio routing already exist; the earlier proposal to defer all SQLite Studio work would have contradicted current main.
