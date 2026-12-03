@@ -1,7 +1,7 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
 **Status:** IN PROGRESS — architecture ownership is documented; full cross-surface workflow and security verification are not yet proven.
-**Last reconciled against:** `main`, 2026-12-01.
+**Last reconciled against:** `main`, 2026-12-03.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
 ## Mission
@@ -155,15 +155,15 @@ At the end of each run:
 | Workstream | Status | Evidence / next action |
 |---|---|---|
 | Runtime ownership | PARTIALLY DOCUMENTED | `docs/IMPLEMENTATION_OWNERSHIP.md` + `docs/P2_RUNTIME_ENTRYPOINTS.md`; expand remaining unknowns. |
-| Local source-to-package path | VERIFIED | `tests/test_local_folder_connector.py`, `scripts/verify_local_pilot.py`, and `tests/test_p2_e2e_workflow.py` (4 passed, reconfirmed 2026-12-01). |
+| Local source-to-package path | VERIFIED | `tests/test_local_folder_connector.py`, `scripts/verify_local_pilot.py`, and `tests/test_p2_e2e_workflow.py` (4 passed, reconfirmed 2026-12-03). |
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
-| Studio/API contract | VERIFIED (local read path) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. |
-| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+; current has OpenJDK 17; package install blocked by sandbox). |
+| Studio/API contract | VERIFIED (local read path) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. Reconfirmed 15 passed on 2026-12-03. |
+| AuthGate/Firebase authorization | PARTIALLY ADDRESSED | Rules source inspected (identical root + studio/firestore.rules). Unit test added at studio/tests/firestore.rules.test.mjs (unauth deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator execution blocked in agent environment (firebase-tools requires JDK 21+; current has OpenJDK 17; package install blocked by sandbox). Reconfirmed blocked 2026-12-03. |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Implemented and HTTP-tested the three Studio local read routes (`/api/dashboard`, `/api/knowledge-objects`, `/api/search`) in `okc/server/app.py` by reusing `SQLiteKnowledgeReader`. `tests/test_p2_studio_read_routes.py` (7 passed) locks scoped results, cross-scope empty, fail-closed missing scope/query, and empty-DB behavior.
+**Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed) and Studio route/contract tests (15 passed) on main at 87492b73. Environment still has OpenJDK 17; openjdk-21 install blocked by sandbox permissions. No production code change.
 
-**Next action:** Continue Firebase rules emulator verification under JDK 21+; do not conflate local-pilot route completion with authenticated multi-tenant security.
+**Next action:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Do not mark AuthGate/Firebase authorization verified from rules source or unit-test presence alone.
