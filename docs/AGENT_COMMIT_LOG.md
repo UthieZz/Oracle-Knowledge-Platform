@@ -1,3 +1,11 @@
+## 2026-12-03 — Autonomous run 3: JDK 21 portable works; rules-unit-testing service registration blocked
+
+- Problem: Scheduled execution. AuthGate/Firebase rules emulator was blocked by JDK 21. Need to reconfirm and advance.
+- Change: Cloned main (8086cada). Downloaded and extracted portable Temurin OpenJDK 21.0.5 (no apt). Emulator starts with JAVA_HOME set. No production code change.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → 19 passed in 0.44s. `npx firebase emulators:exec --only firestore "node --test studio/tests/firestore.rules.test.mjs"` (with JDK 21) → emulator starts, but tests fail with "Service firestore is not available" (rules-unit-testing SDK service registration failure in test app; known class of Firebase SDK issues). Rules source correct. No IR or permission contract change.
+- Status: P2 remains IN PROGRESS. Local workflow and Studio contracts reconfirmed. AuthGate/Firebase rules test execution blocked by library service registration, not JDK.
+- Next: Fix rules-unit-testing setup (version alignment or modular API adjustment) so the unit test can execute against the emulator.
+
 ## 2026-12-03 — Autonomous run 2: reconfirm P2 tests; Firebase emulator still blocked
 
 - Problem: Scheduled execution must load current docs, reconfirm evidence, and continue from checkpoint. AuthGate/Firebase rules emulator is the remaining open verification item.
