@@ -4,6 +4,9 @@
 **Basis:** Current-main source, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
 
+## Recent verified advances (2026-12-03 run 3)
+- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` + Studio routes 19 passed. Portable Temurin JDK 21.0.5 allows Firebase emulator to start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration issue in Node ESM). Explicit host/port and older package version attempted; no resolution. No production code change.
+
 ## Recent verified advances (2026-12-03)
 - P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` + Studio routes 19 passed. Portable Temurin JDK 21.0.5 allows Firebase emulator to start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration issue). No production code change.
 
