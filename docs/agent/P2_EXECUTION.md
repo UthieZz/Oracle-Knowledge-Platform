@@ -164,6 +164,6 @@ At the end of each run:
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed) and Studio route/contract tests (15 passed) on main at 87492b73. Environment still has OpenJDK 17; openjdk-21 install blocked by sandbox permissions. No production code change.
+**Last completed action:** Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed in 0.13s) and Studio route/contract tests (15 passed) on main at fc4ad1d3. Environment has OpenJDK 17.0.20.1; openjdk-21 install blocked by sandbox (setgroups). Emulator exec failed with JDK 21 requirement. No production code change.
 
 **Next action:** Execute `studio/tests/firestore.rules.test.mjs` under JDK 21+ emulator. Do not mark AuthGate/Firebase authorization verified from rules source or unit-test presence alone.
