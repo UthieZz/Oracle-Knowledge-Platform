@@ -2,6 +2,7 @@
 ## Recent verified advances (2026-12-05)
 - P2 AuthGate/Firebase rules emulator VERIFIED: `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) under Temurin JDK 21.0.5 → 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Prior service registration failure resolved. Local workflow reconfirmed. No production IR change.
 - Restored corrupted `docs/agent/P2_EXECUTION.md` (placeholder overwrite).
+- Third regression reconfirm: 19 targeted P2 tests passed on main a042861e (0.42s).
 
 **Updated:** 2026-12-05
 **Basis:** Current-main source, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
