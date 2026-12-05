@@ -1,3 +1,11 @@
+## 2026-12-05 — Third regression reconfirm on main a042861e
+
+- Problem: Scheduled continuity: inspect latest remote, verify cleanliness, rerun targeted suite.
+- Change: Fresh clone of main at a042861e. Working tree clean. Ownership map confirmed. No production code change.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **19 passed, 0 failed** in 0.42s (datetime.utcnow deprecation warnings only).
+- Status: P2 remains IN PROGRESS (incomplete). Deployed multi-tenant authorization out of scope. Client-supplied scope intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
+
 ## 2026-12-05 — Second regression reconfirm on main e69917f3
 
 - Problem: Continuity instruction: inspect latest remote, verify cleanliness, reconcile ownership, rerun targeted suite.
