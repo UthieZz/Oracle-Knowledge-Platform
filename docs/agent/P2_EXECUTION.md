@@ -164,6 +164,6 @@ At the end of each run:
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** Cloned main (8086cada). Downloaded portable Temurin JDK 21.0.5; emulator starts successfully. Reconfirmed P2 Python tests 19 passed. Rules test fails with service registration error. No production code change.
+**Last completed action:** 2026-12-05 autonomous run. Cloned main. Reconfirmed `tests/test_p2_e2e_workflow.py` 4 passed. Portable Temurin JDK 21.0.5 allows emulator start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration in Node ESM). No production code change.
 
-**Next action:** Resolve rules-unit-testing \"Service firestore is not available\" in agent environment (version alignment or modular setup fix) so `studio/tests/firestore.rules.test.mjs` can execute under the emulator. Do not mark AuthGate verified from rules source alone.
+**Next action:** Resolve rules-unit-testing "Service firestore is not available" (SDK service registration issue in Node ESM / rules-unit-testing). Do not mark AuthGate verified from rules source or emulator start alone.

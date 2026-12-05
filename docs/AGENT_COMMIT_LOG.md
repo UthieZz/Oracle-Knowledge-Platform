@@ -110,3 +110,12 @@
 - Verification: `python -m pytest tests/test_p2_studio_read_routes.py tests/test_p2_e2e_workflow.py tests/test_p2_studio_api_contract.py -q` → 19 passed. No IR, permission, or canonical model change. Local pilot remains unauthenticated client-scope.
 - Status: P2 remains IN PROGRESS. Local Studio read HTTP contract is now verified. AuthGate/Firebase emulator remains unverified due to JDK 21 environment constraint.
 - Next: Execute rules unit test under JDK 21+ environment.
+
+## 2026-12-05 — Reconfirm P2 e2e and rules-unit-testing service registration blocker
+
+- Problem: Scheduled autonomous run required inspection of current main and continuation from last checkpoint (rules-unit-testing "Service firestore is not available").
+- Change: Documentation only. Reconfirmed `tests/test_p2_e2e_workflow.py` (4 passed). Downloaded portable Temurin JDK 21.0.5; emulator starts. `studio/tests/firestore.rules.test.mjs` fails with "Service firestore is not available" (rules-unit-testing SDK service registration in Node ESM). No production code change.
+- Source inspection: Current main (fd6b9662). P2_EXECUTION.md, ROADMAP.md, AGENT_COMMIT_LOG.md, IMPLEMENTATION_OWNERSHIP.md, P2_RUNTIME_ENTRYPOINTS.md read. Working tree clean.
+- Verification: `python -m pytest tests/test_p2_e2e_workflow.py -q` → 4 passed. Rules test under JDK 21 → emulator starts, tests fail with service registration error. Full suite not re-run (prior record 271 passed / 4 failed in unrelated grounded_ask).
+- Status: P2 remains IN PROGRESS. Local workflow VERIFIED. AuthGate/Firebase rules execution still unverified due to SDK issue.
+- Next: Resolve rules-unit-testing service registration so the rules test can execute under the emulator. Do not mark authorization verified from source inspection or emulator start alone.

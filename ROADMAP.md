@@ -1,6 +1,9 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
+## Recent verified advances (2026-12-05)
+- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` 4 passed. Portable Temurin JDK 21.0.5 allows Firebase emulator to start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration in Node ESM). No production code change.
 
-**Updated:** 2026-12-03
+
+**Updated:** 2026-12-05
 **Basis:** Current-main source, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
 Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
 
