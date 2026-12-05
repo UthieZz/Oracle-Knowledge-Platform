@@ -50,6 +50,6 @@ The following is documented in current `main`:
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. Targeted P2 suite reconfirmed 19 passed 2026-12-05 (three times). |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** 2026-12-05 third regression reconfirm on main (a042861e). 19 targeted P2 tests passed (0.42s). Ownership map confirmed synchronized. No production IR or permission contract change.
+**Last completed action:** 2026-12-05 fourth regression reconfirm on main (a5973db6). 19 targeted P2 tests passed (0.37s). Corrected stale Studio routes note in runtime entrypoints. Ownership map confirmed. No production IR or permission contract change.
 
 **Next action:** Maintain ownership map. Confirm no regressions. Remaining open items are intentional local-pilot scope behavior and deployed multi-tenant authorization (out of scope for local pilot). Do not mark full P2 100% until all acceptance criteria have reproducible evidence.

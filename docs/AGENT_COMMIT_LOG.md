@@ -29,3 +29,11 @@
 - Verification: Document alignment. Rules test 5 passed under Temurin JDK 21.0.5.
 - Status: P2 remains IN PROGRESS. AuthGate rules emulator VERIFIED and reflected in ownership map. Deployed multi-tenant authorization remains out of scope.
 - Next: Maintain ownership map. Confirm no regressions. Do not mark full P2 100%.
+
+## 2026-12-05 — Continuity run: fourth regression reconfirm + stale doc fix
+
+- Problem: Scheduled continuity. Reconfirm tests and ownership map. Found stale note in P2_RUNTIME_ENTRYPOINTS.md claiming Studio read routes still absent (contradicts 2026-12-01 implementation + tests).
+- Change: Corrected Studio knowledge client row to reflect routes registered and locked by tests/test_p2_studio_read_routes.py. No production code change.
+- Verification: Fresh clone of main (a5973db6). Working tree clean pre-edit. `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **19 passed, 0 failed** in 0.37s.
+- Status: P2 remains IN PROGRESS (incomplete). Local workflow, contracts, isolation, AuthGate emulator VERIFIED. Deployed multi-tenant authorization out of scope. Client-supplied scope intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
