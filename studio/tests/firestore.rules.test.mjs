@@ -3,7 +3,6 @@
  *
  * Requires Firebase emulator. Run via:
  *   npx firebase emulators:exec --only firestore "node --test studio/tests/firestore.rules.test.mjs"
- * or with the rules-unit-testing auto-start if configured.
  *
  * Locks:
  * - Unauthenticated read denied
@@ -14,6 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 
@@ -34,27 +34,27 @@ const path = 'tenants/p2-tenant/silos/p2-silo/knowledge/doc1';
 
 async function testUnauthenticatedDenied() {
   const unauthed = testEnv.unauthenticatedContext();
-  await assertFails(unauthed.firestore().doc(path).get());
+  await assertFails(getDoc(doc(unauthed.firestore(), path)));
 }
 
 async function testMissingSiloClaimDenied() {
   const auth = testEnv.authenticatedContext('user1', { okp_silos: ['other-tenant/other-silo'] });
-  await assertFails(auth.firestore().doc(path).get());
+  await assertFails(getDoc(doc(auth.firestore(), path)));
 }
 
 async function testMatchingSiloClaimAllowed() {
   const auth = testEnv.authenticatedContext('user2', { okp_silos: ['p2-tenant/p2-silo'] });
-  await assertSucceeds(auth.firestore().doc(path).get());
+  await assertSucceeds(getDoc(doc(auth.firestore(), path)));
 }
 
 async function testAdminAllowed() {
   const admin = testEnv.authenticatedContext('admin', { okp_admin: true });
-  await assertSucceeds(admin.firestore().doc(path).get());
+  await assertSucceeds(getDoc(doc(admin.firestore(), path)));
 }
 
 async function testWriteDenied() {
   const auth = testEnv.authenticatedContext('user2', { okp_silos: ['p2-tenant/p2-silo'] });
-  await assertFails(auth.firestore().doc(path).set({ data: 'x' }));
+  await assertFails(setDoc(doc(auth.firestore(), path), { data: 'x' }));
 }
 
 // Node test runner style
