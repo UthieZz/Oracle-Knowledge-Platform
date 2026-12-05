@@ -1,3 +1,11 @@
+## 2026-12-05 — Restore corrupted P2_EXECUTION.md and verify AuthGate rules emulator (5 passed)
+
+- Problem: Scheduled execution found `docs/agent/P2_EXECUTION.md` replaced by literal "PLACEHOLDER_TO_BE_REPLACED" (commit 1054d9fb). Prior modular API fix (3b80d8f9) and firebase 12.19.0 alignment (0eb488c8) existed but AuthGate status was not correctly recorded; document corruption blocked continuity.
+- Change: Restored full P2_EXECUTION.md content from prior commit (01127c1e) and updated checkpoint: AuthGate/Firebase authorization → VERIFIED (rules emulator). Updated ROADMAP.md P2 status and gaps. No production code change.
+- Verification: Portable Temurin JDK 21.0.5. `cd studio && npx firebase emulators:exec --only firestore "node --test tests/firestore.rules.test.mjs"` → 5 passed, 0 failed (unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny). Emulator started cleanly. Modular `getDoc`/`setDoc` + service registration resolved prior "Service firestore is not available".
+- Status: P2 remains IN PROGRESS. Local workflow VERIFIED. AuthGate rules emulator now VERIFIED. Local AuthGate bypass remains single-user pilot only; deployed multi-tenant authorization out of scope.
+- Next: Maintain ownership map. Confirm no regressions on P2 e2e path. Do not mark full P2 100% until all acceptance criteria have reproducible evidence.
+
 ## 2026-12-03 — Autonomous run 3: JDK 21 portable works; rules-unit-testing service registration blocked
 
 - Problem: Scheduled execution. AuthGate/Firebase rules emulator was blocked by JDK 21. Need to reconfirm and advance.
