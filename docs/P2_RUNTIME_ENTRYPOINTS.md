@@ -1,6 +1,6 @@
 # P2 Runtime Entry Points & Ownership Matrix
 
-**Last inspected:** 2026-12-01  
+**Last inspected:** 2026-12-05  
 **Source of truth:** Current `main` source. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
 
 ## Runtime map
@@ -28,7 +28,7 @@
 | Legacy package model | `src/models/knowledge_package.py` | Python | Distinct model used by legacy compiler/importers. | Legacy model; not used by Connect. Do not merge without migration evidence. |
 | Export/persistence adapters | `okc/exporters/sqlite_exporter.py` (and related registered plugins) | Native Python | Publish package to supported stores. Local pilot path uses SQLiteExporter → SQLiteKnowledgeReader. | Active; verified end-to-end by `tests/test_p2_e2e_workflow.py`. |
 | Retrieval / ContextGateway | `okc/agent/retrievers.py` (KnowledgePackageRetriever) + `okc/agent/context_gateway.py` (ContextGateway) | Native Python | Downstream evidence boundary. Accepts AgentContextRequest (tenant/silo/task); returns scoped ContextItems with evidence_ids and provenance. | Active; end-to-end linkage verified by `tests/test_p2_e2e_workflow.py` (cross-scope isolation locked; no mocks on boundary). |
-| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Emulator execution blocked by environment (JDK 21 required by firebase-tools; agent has OpenJDK 17). Deployed behavior still unverified. |
+| AuthGate / Firebase rules | `studio/src/components/AuthGate.tsx`, `studio/src/services/AuthService.ts`, `studio/firestore.rules` | Browser + Firebase | AuthGate is mounted in `App.tsx`. Local data mode skips Firebase auth and authorises immediately. Non-local mode requires Firebase user + custom claims (`okp_access` / `okp_silos`). Rules enforce tenant/silo path reads only; writes denied to browser clients. | Code present and mounted. Local pilot path is intentionally unauthenticated. Rules unit test added (studio/tests/firestore.rules.test.mjs). Rules unit test VERIFIED under Firestore emulator (Temurin JDK 21.0.5, modular API, firebase 12.19.0): 5 passed, 0 failed (2026-12-05). Deployed behavior still unverified. |
 
 ## Known contracts and boundaries
 
@@ -36,7 +36,7 @@
 
 The binding decision is `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. `KnowledgeStore` defaults to `LocalApiStore`; `VITE_OKP_DATA_MODE=firestore` selects `FirestoreService`. `SQLiteKnowledgeReader` already performs parameterized tenant/silo-scoped reads. The three read routes expected by `LocalApiStore` are now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed, 2026-12-01). Do not infer authenticated multi-tenant authorization from these local filters.
 
-Local mode intentionally bypasses Firebase AuthGate and uses local tenant/silo configuration. This is single-user/local-pilot behavior, not authenticated business multi-tenancy. The Firestore mode's Firebase claims/rules remain separately subject to emulator/deployed verification.
+Local mode intentionally bypasses Firebase AuthGate and uses local tenant/silo configuration. This is single-user/local-pilot behavior, not authenticated business multi-tenancy. The Firestore mode's Firebase claims/rules emulator verification is complete (2026-12-05); deployed verification remains open.
 
 
 ### Studio ↔ local API
@@ -81,7 +81,7 @@ Tests already cover source create/update/delete, tenant/silo metadata on events/
 1. ~~Full list of current importers, exporters, retrievers and ContextGateway implementations~~ **Resolved (code inventory):** okc importers = `json_importer`, `text_importer`; okc exporters = `sqlite_exporter`; src importers = `chatgpt`, `gemini`, `grok`. Retriever = `okc.agent.retrievers.KnowledgePackageRetriever`; gateway = `okc.agent.context_gateway.ContextGateway`. End-to-end path locked by `tests/test_p2_e2e_workflow.py`.
 2. ~~EvidenceSpan IDs and source timestamps through persistence/retrieval~~ **Resolved:** locked by `tests/test_p2_e2e_workflow.py`.
 3. Whether the local server's request scope is trusted, authenticated, and isolated; current code accepts request scope values and falls back to defaults. **Still open:** local pilot is intentionally client-supplied scope + defaults.
-4. ~~Studio AuthGate existence~~ **Resolved in code:** AuthGate is mounted; local mode bypasses auth; non-local uses claims. **Still open:** emulator/deployed Firebase rule verification and backend enforcement of the same claims.
+4. ~~Studio AuthGate existence~~ **Resolved in code:** AuthGate is mounted; local mode bypasses auth; non-local uses claims. **Emulator verified (2026-12-05): 5 passed. Still open: deployed Firebase rule verification and backend enforcement of the same claims.
 5. ~~Whether any Pyodide/browser-Python execution surface exists in current configuration.~~ **Resolved (2026-12-01 scan):** no Pyodide references in code, config, or build files.
 6. ~~Whether the legacy API server has active consumers beyond historical UI paths.~~ **Resolved (2026-12-01 scan):** no active code consumers found outside historical docs.
 

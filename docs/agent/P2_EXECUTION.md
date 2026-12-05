@@ -40,7 +40,7 @@ The following is documented in current `main`:
 
 | Workstream | Status | Evidence / next action |
 |---|---|---|
-| Runtime ownership | PARTIALLY DOCUMENTED | `docs/IMPLEMENTATION_OWNERSHIP.md` + `docs/P2_RUNTIME_ENTRYPOINTS.md`; expand remaining unknowns. |
+| Runtime ownership | DOCUMENTED (unknowns reduced) | `docs/IMPLEMENTATION_OWNERSHIP.md` + `docs/P2_RUNTIME_ENTRYPOINTS.md` (updated 2026-12-05 for AuthGate emulator evidence); remaining open are local-pilot scope and deployed auth. |
 | Local source-to-package path | VERIFIED | `tests/test_local_folder_connector.py`, `scripts/verify_local_pilot.py`, and `tests/test_p2_e2e_workflow.py` (4 passed, reconfirmed 2026-12-05). |
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
@@ -50,6 +50,6 @@ The following is documented in current `main`:
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
-**Last completed action:** 2026-12-05 autonomous run. Restored corrupted P2_EXECUTION.md (placeholder overwrite from prior commit). Reconfirmed rules unit test under portable JDK 21: `npx firebase emulators:exec --only firestore "node --test studio/tests/firestore.rules.test.mjs"` → 5 passed, 0 failed. Modular API + firebase 12.19.0 alignment resolved prior service registration failure. No production IR or permission contract change.
+**Last completed action:** 2026-12-05 continuity run. Ownership map (`docs/P2_RUNTIME_ENTRYPOINTS.md`) updated to reflect AuthGate emulator VERIFIED status. Runtime unknowns reduced. No production IR or permission contract change.
 
-**Next action:** Expand remaining runtime unknowns in ownership map if new evidence appears. Confirm no regressions in P2 e2e path. Do not mark full P2 100% until all acceptance criteria have reproducible evidence (deployed authorization remains out of scope for local pilot).
+**Next action:** Maintain ownership map. Confirm no regressions. Remaining open items are intentional local-pilot scope behavior and deployed multi-tenant authorization (out of scope for local pilot). Do not mark full P2 100% until all acceptance criteria have reproducible evidence.
