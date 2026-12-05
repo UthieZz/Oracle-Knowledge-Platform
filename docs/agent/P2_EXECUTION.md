@@ -53,3 +53,7 @@ The following is documented in current `main`:
 **Last completed action:** 2026-12-05 fourth regression reconfirm on main (a5973db6). 19 targeted P2 tests passed (0.37s). Corrected stale Studio routes note in runtime entrypoints. Ownership map confirmed. No production IR or permission contract change.
 
 **Next action:** Maintain ownership map. Confirm no regressions. Remaining open items are intentional local-pilot scope behavior and deployed multi-tenant authorization (out of scope for local pilot). Do not mark full P2 100% until all acceptance criteria have reproducible evidence.
+
+### Checkpoint Note (2026-12-06)
+- Windows local server (okc/server/app.py) and 278 offline tests verified passing (7f20c980).
+- **Active P2 Blocker:** Local upload + compile writes KnowledgeObject rows to okp_local.db under 	enant_default/silo_default, but Studio's Knowledge Objects view does not display them yet despite .env.local overrides. Next run must trace and fix the frontend knowledgeStore/localApiStore/AuthGate scope or mode mismatch.
