@@ -1,7 +1,7 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
 ## Recent verified advances (2026-12-05)
-- P2 local workflow reconfirmed on main: `tests/test_p2_e2e_workflow.py` 4 passed. Portable Temurin JDK 21.0.5 allows Firebase emulator to start. Rules unit test fails with "Service firestore is not available" (rules-unit-testing SDK registration in Node ESM). No production code change.
-
+- P2 AuthGate/Firebase rules emulator VERIFIED: `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) under Temurin JDK 21.0.5 → 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Prior service registration failure resolved. Local workflow reconfirmed. No production IR change.
+- Restored corrupted `docs/agent/P2_EXECUTION.md` (placeholder overwrite).
 
 **Updated:** 2026-12-05
 **Basis:** Current-main source, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
@@ -33,9 +33,9 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED (reconfirmed 2026-12-03). Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded.
-**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Firebase rules unit test execution blocked by rules-unit-testing "Service firestore is not available" (SDK registration) even with JDK 21 emulator.
-**Next:** Resolve rules-unit-testing service registration so `studio/tests/firestore.rules.test.mjs` executes under emulator. Maintain ownership map and checkpoint.
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05).
+**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified (out of scope for local pilot).
+**Next:** Maintain ownership map and checkpoint. Expand remaining runtime unknowns only on new evidence. Confirm no regressions.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
