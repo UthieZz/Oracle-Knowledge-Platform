@@ -17,7 +17,10 @@ import shutil
 import sys
 import threading
 import time
-import resource
+try:
+    import resource
+except ImportError:
+    resource = None
 import traceback
 import uuid
 from datetime import datetime, timezone
@@ -261,7 +264,7 @@ def health():
         "cwd_absolute": str(Path.cwd().resolve()),
         "process_start_time_utc": datetime.fromtimestamp(_PROCESS_START_TIME, timezone.utc).isoformat(),
         "uptime_seconds": int(time.time() - _PROCESS_START_TIME),
-        "memory_rss_mb": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
+        "memory_rss_mb": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024) if resource is not None else 0,
         "active_threads_count": threading.active_count(),
         "cpu_count": os.cpu_count() or 0,
         "load_average": list(os.getloadavg()) if hasattr(os, "getloadavg") else None,
