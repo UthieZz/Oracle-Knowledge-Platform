@@ -1,3 +1,11 @@
+## 2026-12-06 — Continuity reconfirm: 20 targeted P2 tests passed on okp2/fix-studio-read-path-scope 614053e9
+
+- Problem: Scheduled continuity. Reconfirm previous Studio default-scope alignment and targeted suite after prior fix.
+- Change: Fresh clone of branch at 614053e9. No production code change. Ownership map and P2_EXECUTION.md already reflect default alignment.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **20 passed, 0 failed** in 0.32s.
+- Status: P2 remains IN PROGRESS. Local workflow + default scope alignment verified. Deployed multi-tenant authorization out of scope. Client-supplied scope still intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
+
 ## 2026-12-05 — Third regression reconfirm on main a042861e
 
 - Problem: Scheduled continuity: inspect latest remote, verify cleanliness, rerun targeted suite.
@@ -48,8 +56,8 @@
 
 ## 2026-12-06 — Local Windows Verification & Studio Read-Path Scope Finding
 - **Environment & Regression:** Verified local Windows setup (Python 3.15.2 .venv, Node.js LTS, Vite build studio/dist/). Offline Python suite: 278 passed, 0 failed (--ignore=tests/test_grounded_ask.py, which requires GEMINI_API_KEY).
-- **Server Fix (7f20c980):** Guarded Unix-only esource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
+- **Server Fix (7f20c980):** Guarded Unix-only \resource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
 - **Live End-to-End Finding (Studio Read-Path Visibility):**
-  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under 	enant_id='tenant_default', silo_id='silo_default' (verified row 	ext_fcf12387d91a2e5a).
+  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under \tenant_id='tenant_default', silo_id='silo_default' (verified row \text_fcf12387d91a2e5a).
   - **Open Defect:** Opening Knowledge Objects in Oracle Studio (http://localhost:3000/) returns empty results even when studio/.env.local sets VITE_OKP_DATA_MODE=local, VITE_OKP_TENANT_ID=tenant_default, and VITE_OKP_SILO_ID=silo_default.
-  - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (	enant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
+  - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (\tenant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
