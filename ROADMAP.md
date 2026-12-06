@@ -1,4 +1,11 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
+## Recent verified advances (2026-12-06)
+- Studio read-path default scope aligned: localApiStore.ts and apiService.ts hard defaults changed from "default"/"default" to "tenant_default"/"silo_default" matching server. New regression test_upload_compile_read_with_hard_defaults locks upload (omit scope) → compile → read. Targeted P2 suite 20 passed. Resolves empty Knowledge Objects view after local compile. No production IR change.
+
+**Updated:** 2026-12-06
+**Basis:** Current source on branch okp2/fix-studio-read-path-scope, `docs/agent/P2_EXECUTION.md`, `docs/AGENT_COMMIT_LOG.md`, and targeted verification evidence.
+Implementation, recorded test evidence, runtime verification and planned work are intentionally distinguished.
+
 ## Recent verified advances (2026-12-05)
 - P2 AuthGate/Firebase rules emulator VERIFIED: `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) under Temurin JDK 21.0.5 → 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Prior service registration failure resolved. Local workflow reconfirmed. No production IR change.
 - Restored corrupted `docs/agent/P2_EXECUTION.md` (placeholder overwrite).
@@ -34,9 +41,9 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05).
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes are tested. Studio local read-path defaults now aligned with server hard defaults (tenant_default/silo_default); regression locks full default-scope path. Studio build green. Full-suite regression recorded. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05).
 **Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified (out of scope for local pilot).
-**Next:** Maintain ownership map and checkpoint. Expand remaining runtime unknowns only on new evidence. Confirm no regressions.
+**Next:** Maintain ownership map and checkpoint. Confirm no regressions. Remaining open items intentional local-pilot scope and deployed auth.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)

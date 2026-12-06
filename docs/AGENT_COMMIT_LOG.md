@@ -38,6 +38,14 @@
 - Status: P2 remains IN PROGRESS (incomplete). Local workflow, contracts, isolation, AuthGate emulator VERIFIED. Deployed multi-tenant authorization out of scope. Client-supplied scope intentional local-pilot limitation.
 - Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
 
+## 2026-12-06 — Studio read-path default scope aligned (okp2/fix-studio-read-path-scope)
+
+- Problem: Local upload + compile writes KnowledgeObjects under tenant_default/silo_default (server hard defaults). Studio LocalApiStore and apiService defaulted to "default"/"default", so Knowledge Objects view returned empty even with .env.local attempts. Active P2 blocker from Windows verification.
+- Change: Updated studio/src/services/localApiStore.ts TENANT/SILO fallbacks and studio/src/services/apiService.ts uploadFile parameter defaults to "tenant_default"/"silo_default" matching okc/server/app.py. Added tests/test_p2_studio_read_routes.py::test_upload_compile_read_with_hard_defaults that performs real upload (omit scope) → synchronous _run_pipeline → read under matching scope (asserts objects present) and wrong-scope empty. Updated P2_EXECUTION.md checkpoint and contract rows.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **20 passed, 0 failed** in 0.26s.
+- Status: P2 remains IN PROGRESS. Local workflow + default scope alignment verified. Deployed multi-tenant authorization out of scope. Client-supplied scope still intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
+
 ## 2026-12-06 — Local Windows Verification & Studio Read-Path Scope Finding
 - **Environment & Regression:** Verified local Windows setup (Python 3.15.2 .venv, Node.js LTS, Vite build studio/dist/). Offline Python suite: 278 passed, 0 failed (--ignore=tests/test_grounded_ask.py, which requires GEMINI_API_KEY).
 - **Server Fix (7f20c980):** Guarded Unix-only esource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
