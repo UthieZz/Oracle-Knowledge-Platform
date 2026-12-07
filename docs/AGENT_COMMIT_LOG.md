@@ -1,3 +1,11 @@
+## 2026-12-07 — Documentation closure: P2 marked READY FOR ACCEPTANCE
+
+- Problem: All in-scope P2 workstreams verified with reproducible evidence; Documentation closure remained IN PROGRESS. Anti-loop rules prohibit pure reconfirm commits.
+- Change: Updated `docs/agent/P2_EXECUTION.md` status to READY FOR ACCEPTANCE and Documentation closure to CLOSED. Synchronized `ROADMAP.md` status and next actions. No production code or test changes.
+- Verification: Targeted P2 suite reconfirmed: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py tests/test_p2_studio_client_defaults.py -q` → **24 passed, 0 failed** in ~12s. Branch already pushed prior to this docs step.
+- Status: P2 READY FOR ACCEPTANCE on branch okp2/fix-studio-read-path-scope. Deployed multi-tenant authorization and client-supplied scope overrides remain out-of-scope intentional local-pilot limitations.
+- Next: Await project-owner merge approval. OKP3 to independently verify. Do not start P1.
+
 ## 2026-12-06 — Continuity reconfirm: 20 targeted P2 tests passed on okp2/fix-studio-read-path-scope 614053e9
 
 - Problem: Scheduled continuity. Reconfirm previous Studio default-scope alignment and targeted suite after prior fix.

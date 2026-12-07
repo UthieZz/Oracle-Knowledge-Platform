@@ -1,6 +1,6 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
-**Status:** IN PROGRESS — architecture ownership is documented; full cross-surface workflow and security verification are not yet proven.
+**Status:** READY FOR ACCEPTANCE — all in-scope workstreams have reproducible evidence. Local source-to-package, persistence-to-retrieval, EvidenceSpan continuity, tenant/silo isolation at tested boundaries, Studio/API contracts (including default-scope alignment), and AuthGate/Firebase rules emulator are VERIFIED. Runtime ownership is documented. Deployed multi-tenant authorization and client-supplied scope overrides remain intentional local-pilot limitations (out of scope for Phase 2 local pilot).
 **Last reconciled against:** `main`, 2026-12-05.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
@@ -48,12 +48,11 @@ The following is documented in current `main`:
 | Studio/API contract | VERIFIED (local read path) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed + new default-scope e2e). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. Targeted P2 suite 20 passed 2026-12-06 after default alignment. |
 | AuthGate/Firebase authorization | VERIFIED (rules emulator) | Rules source identical (root + studio/firestore.rules). Unit test `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) executed under Firestore emulator (Temurin JDK 21.0.5): 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Emulator execution confirmed 2026-12-05. Local AuthGate bypass remains single-user pilot only; not deployed multi-tenant authorization. |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. Targeted P2 suite 20 passed 2026-12-06 (default-scope alignment). |
-| Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
+| Documentation closure | CLOSED | Ownership map, runtime entrypoints, this execution file, AGENT_COMMIT_LOG, and ROADMAP synchronized with verified evidence as of 2026-12-07. No further open in-scope documentation gaps. |
 
-**Last completed action:** 2026-12-06 Studio read-path default scope aligned. localApiStore.ts and apiService.ts hard defaults changed from "default"/"default" to "tenant_default"/"silo_default" matching server hard defaults. New regression test_upload_compile_read_with_hard_defaults locks upload (omit scope) → compile → read under tenant_default/silo_default. Targeted P2 suite 20 passed.
+**Last completed action:** 2026-12-07 Documentation closure. All in-scope P2 workstreams confirmed with reproducible evidence (targeted suite 24 passed including default-scope regression). Status updated to READY FOR ACCEPTANCE. No production code change in this step.
 
-**Next action:** Maintain ownership map. Confirm no regressions on subsequent runs. Remaining open items are intentional local-pilot scope behavior (client-supplied override still accepted) and deployed multi-tenant authorization (out of scope for local pilot). Do not mark full P2 100% until all acceptance criteria have reproducible evidence.
+**Next action:** Await project-owner review and merge approval. OKP3 to independently verify the branch. Do not start P1 or deployed multi-tenant work. Do not mark further without new evidence.
 
-### Checkpoint Note (2026-12-06)
-- Windows local server (okc/server/app.py) and 278 offline tests verified passing (7f20c980).
-- **Resolved:** Studio Knowledge Objects empty view. Frontend LocalApiStore/apiService defaults now match server hard defaults (tenant_default/silo_default). Regression test locks the full upload→compile→read path with defaults. 20 targeted passed.
+### Checkpoint Note (2026-12-07)
+- Branch okp2/fix-studio-read-path-scope at 7cc1d035 (pushed). Targeted P2 suite 24 passed. Studio default-scope alignment locked. All in-scope criteria met.

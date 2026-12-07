@@ -1,6 +1,6 @@
 # P2 Runtime Entry Points & Ownership Matrix
 
-**Last inspected:** 2026-12-05  
+**Last inspected:** 2026-12-07  
 **Source of truth:** Current `main` source. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
 
 ## Runtime map

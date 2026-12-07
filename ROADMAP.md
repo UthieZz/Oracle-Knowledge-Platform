@@ -41,10 +41,10 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes are tested. Studio local read-path defaults now aligned with server hard defaults (tenant_default/silo_default); regression locks full default-scope path. Studio build green. Full-suite regression recorded. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05).
-**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified (out of scope for local pilot).
-**Next:** Maintain ownership map and checkpoint. Confirm no regressions. Remaining open items intentional local-pilot scope and deployed auth.
-**Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
+**Status:** READY FOR ACCEPTANCE. All in-scope workstreams have reproducible evidence: runtime ownership documented; local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries VERIFIED; Studio/API contracts and default-scope alignment locked (targeted suite 24 passed); AuthGate/Firebase rules emulator VERIFIED. Studio build green. Full-suite regression recorded.
+**Gaps (out of scope for local pilot):** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified.
+**Next:** Project-owner review and merge approval. OKP3 independent verification. Do not start P1.
+**Acceptance:** See `docs/agent/P2_EXECUTION.md`. In-scope criteria met.
 
 ### P1 — (subsequent after P2)
 Ownership and verification gates remain sequential. Do not start until P2 acceptance criteria are met.
