@@ -1,6 +1,6 @@
 # Oracle Knowledge Platform — Agent Context
 
-**Reconciled:** 2026-12-09 | **Latest observed main:** `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05)
+**Reconciled:** 2026-12-09 | **Implementation/runtime baseline inspected:** `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05) | **Docs-only synchronization merged:** `d9bd6039f34ce78df8976d64bd67b2011e32c85e` (2026-12-09)
 
 ## Mission
 OKP is local-first knowledge infrastructure. It transforms fragmented source material into reusable, structured, searchable and traceable knowledge. It is not primarily a chatbot or conversation archive.
@@ -23,7 +23,7 @@ Local source folder → Connector → SyncEvent / SyncEngine
 ## Current checkpoint
 **P2 — Architecture Reconciliation and Full-Workflow Verification is ACTIVE.**
 
-Latest repository commit observed: 2026-12-05 (`52fe254`). Latest recorded local runtime evidence: 2026-12-06.
+Latest implementation commit inspected: 2026-12-05 (`52fe254`). The documentation-only agent synchronization was subsequently merged to main as `d9bd603` on 2026-12-09. Latest recorded local runtime evidence: 2026-12-06.
 
 Recorded evidence: Connect source-to-package and SQLite persistence/retrieval; EvidenceSpan/source timestamp continuity and tested tenant/silo filtering; Studio local read routes and API response contracts; AuthGate/Firestore rules emulator 5 passed under Temurin JDK 21.0.5 (2026-12-05); targeted P2 tests 19 passed (2026-12-05); Windows offline Python suite 278 passed (2026-12-06), excluding `tests/test_grounded_ask.py` because it requires `GEMINI_API_KEY`.
 
