@@ -19,7 +19,7 @@ export const apiService = {
   /**
    * Uploads a raw media or JSON export file to the backend ingest endpoint.
    */
-  async uploadFile(file: File, tenantId: string = "default", siloId: string = "default"): Promise<IngestResponse> {
+  async uploadFile(file: File, tenantId: string = "tenant_default", siloId: string = "silo_default"): Promise<IngestResponse> {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("tenant_id", tenantId);

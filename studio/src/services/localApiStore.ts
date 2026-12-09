@@ -7,9 +7,9 @@ const API_BASE =
   (import.meta as any).env?.VITE_API_BASE_URL || "http://127.0.0.1:5000/api";
 
 const TENANT =
-  ((import.meta as any).env?.VITE_OKP_TENANT_ID as string | undefined) || "default";
+  ((import.meta as any).env?.VITE_OKP_TENANT_ID as string | undefined) || "tenant_default";
 const SILO =
-  ((import.meta as any).env?.VITE_OKP_SILO_ID as string | undefined) || "default";
+  ((import.meta as any).env?.VITE_OKP_SILO_ID as string | undefined) || "silo_default";
 
 export interface LocalDashboardStats {
   platforms: number;

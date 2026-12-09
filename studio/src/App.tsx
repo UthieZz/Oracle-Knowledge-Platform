@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { LayoutDashboard, Search, MessageSquare, BookOpen, Settings, Zap, Paperclip, Tag, Layers, Menu, X } from 'lucide-react';
 import ImportPage from './components/ImportPage';
 import ConversationsBrowser from './components/ConversationsBrowser';
@@ -11,7 +11,7 @@ import KnowledgeObjectsBrowser from './components/KnowledgeObjectsBrowser';
 import PlatformsBrowser from './components/PlatformsBrowser';
 import SettingsModal from './components/SettingsModal';
 import AuthGate from './components/AuthGate';
-import { FirestoreService } from './services/FirestoreService';
+import { KnowledgeStore } from './services/knowledgeStore';
 import { CredentialService } from './services/CredentialService';
 
 const App = () => {
@@ -27,7 +27,7 @@ const App = () => {
 
   const fetchStats = async () => {
     try {
-      const data = await FirestoreService.getDashboardStats();
+      const data = await KnowledgeStore.getDashboardStats();
       setStats({
         platforms: data.platforms,
         conversations: data.conversations,
@@ -198,3 +198,4 @@ const App = () => {
 };
 
 export default App;
+

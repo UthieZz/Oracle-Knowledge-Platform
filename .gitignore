@@ -45,3 +45,5 @@ studio/.firebase/
 output/
 output_split/
 uploads/
+.deps/
+.wheels/

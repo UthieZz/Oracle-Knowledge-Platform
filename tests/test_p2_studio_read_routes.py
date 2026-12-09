@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+import io
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,49 @@ def test_empty_db_returns_empty(client, tmp_path, monkeypatch):
     resp = client.get("/api/dashboard?tenant_id=t&silo_id=s")
     assert resp.status_code == 200
     assert resp.get_json()["knowledge_objects"] == 0
+
+
+def test_upload_compile_read_with_hard_defaults(client, tmp_path, monkeypatch):
+    """Locks the local pilot default scope alignment.
+
+    Upload omits tenant/silo → server hard-defaults to tenant_default/silo_default.
+    Compile persists KnowledgeObjects under that scope.
+    Read with the matching scope (what Studio LocalApiStore now defaults to)
+    returns the compiled objects. This prevents the empty Knowledge Objects view.
+    """
+    upload_dir = tmp_path / "uploads"
+    db_path = tmp_path / "pilot.db"
+    monkeypatch.setenv("OKC_UPLOAD_DIR", str(upload_dir))
+    server_app.UPLOAD_DIR = upload_dir
+    monkeypatch.setattr(server_app, "DB_PATH", str(db_path))
+    monkeypatch.delenv("OKP_TENANT_ID", raising=False)
+    monkeypatch.delenv("OKP_SILO_ID", raising=False)
+
+    content = b"# Default scope pilot\nThis knowledge object must appear under tenant_default/silo_default.\n"
+    data = {"file": (io.BytesIO(content), "pilot.md")}
+    upload = client.post("/api/import/upload", data=data, content_type="multipart/form-data")
+    assert upload.status_code == 200
+    job_id = upload.get_json()["job_id"]
+
+    job = server_app._get_job(job_id)
+    assert job["tenant_id"] == "tenant_default"
+    assert job["silo_id"] == "silo_default"
+
+    # Run pipeline synchronously (endpoint starts a thread)
+    server_app._run_pipeline(job_id)
+    job = server_app._get_job(job_id)
+    assert job["status"] == "completed", job.get("message")
+
+    resp = client.get(
+        "/api/knowledge-objects?tenant_id=tenant_default&silo_id=silo_default&limit=10"
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["count"] >= 1
+    titles = [o.get("title", "") for o in body["objects"]]
+    assert any("Default scope pilot" in t or "pilot" in t.lower() for t in titles)
+
+    # Wrong scope remains empty
+    wrong = client.get("/api/knowledge-objects?tenant_id=default&silo_id=default")
+    assert wrong.get_json()["count"] == 0
+

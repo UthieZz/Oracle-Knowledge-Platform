@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## 2026-12-09 — Agent context and multi-agent coordination documentation sync
 
 - Scope: documentation-only synchronization for OKP2 and OKP3; no production source, runtime behavior, IR or permissions changed.
@@ -9,6 +10,24 @@
 - Review/merge: PR #15 was merged by squash to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e`. The listed branch commits were squashed and are not separate commits on main. Runtime-map and log follow-up commits were applied after the merge.
 - Next: reproduce the Studio Knowledge Objects visibility defect against the current tree; do not assume it remains without retesting.
 
+=======
+## 2026-12-07 — Documentation closure: P2 marked READY FOR ACCEPTANCE
+
+- Problem: All in-scope P2 workstreams verified with reproducible evidence; Documentation closure remained IN PROGRESS. Anti-loop rules prohibit pure reconfirm commits.
+- Change: Updated `docs/agent/P2_EXECUTION.md` status to READY FOR ACCEPTANCE and Documentation closure to CLOSED. Synchronized `ROADMAP.md` status and next actions. No production code or test changes.
+- Verification: Targeted P2 suite reconfirmed: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py tests/test_p2_studio_client_defaults.py -q` → **24 passed, 0 failed** in ~12s. Branch already pushed prior to this docs step.
+- Status: P2 READY FOR ACCEPTANCE on branch okp2/fix-studio-read-path-scope. Deployed multi-tenant authorization and client-supplied scope overrides remain out-of-scope intentional local-pilot limitations.
+- Next: Await project-owner merge approval. OKP3 to independently verify. Do not start P1.
+
+## 2026-12-06 — Continuity reconfirm: 20 targeted P2 tests passed on okp2/fix-studio-read-path-scope 614053e9
+
+- Problem: Scheduled continuity. Reconfirm previous Studio default-scope alignment and targeted suite after prior fix.
+- Change: Fresh clone of branch at 614053e9. No production code change. Ownership map and P2_EXECUTION.md already reflect default alignment.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **20 passed, 0 failed** in 0.32s.
+- Status: P2 remains IN PROGRESS. Local workflow + default scope alignment verified. Deployed multi-tenant authorization out of scope. Client-supplied scope still intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
+
+>>>>>>> okp2/fix-studio-read-path-scope
 ## 2026-12-05 — Third regression reconfirm on main a042861e
 
 - Problem: Scheduled continuity: inspect latest remote, verify cleanliness, rerun targeted suite.
@@ -49,10 +68,28 @@
 - Status: P2 remains IN PROGRESS (incomplete). Local workflow, contracts, isolation, AuthGate emulator VERIFIED. Deployed multi-tenant authorization out of scope. Client-supplied scope intentional local-pilot limitation.
 - Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
 
+## 2026-12-06 — Studio read-path default scope aligned (okp2/fix-studio-read-path-scope)
+
+- Problem: Local upload + compile writes KnowledgeObjects under tenant_default/silo_default (server hard defaults). Studio LocalApiStore and apiService defaulted to "default"/"default", so Knowledge Objects view returned empty even with .env.local attempts. Active P2 blocker from Windows verification.
+- Change: Updated studio/src/services/localApiStore.ts TENANT/SILO fallbacks and studio/src/services/apiService.ts uploadFile parameter defaults to "tenant_default"/"silo_default" matching okc/server/app.py. Added tests/test_p2_studio_read_routes.py::test_upload_compile_read_with_hard_defaults that performs real upload (omit scope) → synchronous _run_pipeline → read under matching scope (asserts objects present) and wrong-scope empty. Updated P2_EXECUTION.md checkpoint and contract rows.
+- Verification: `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py -q` → **20 passed, 0 failed** in 0.26s.
+- Status: P2 remains IN PROGRESS. Local workflow + default scope alignment verified. Deployed multi-tenant authorization out of scope. Client-supplied scope still intentional local-pilot limitation.
+- Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
+
 ## 2026-12-06 — Local Windows Verification & Studio Read-Path Scope Finding
 - **Environment & Regression:** Verified local Windows setup (Python 3.15.2 .venv, Node.js LTS, Vite build studio/dist/). Offline Python suite: 278 passed, 0 failed (--ignore=tests/test_grounded_ask.py, which requires GEMINI_API_KEY).
-- **Server Fix (7f20c980):** Guarded Unix-only esource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
+- **Server Fix (7f20c980):** Guarded Unix-only \resource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
 - **Live End-to-End Finding (Studio Read-Path Visibility):**
-  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under 	enant_id='tenant_default', silo_id='silo_default' (verified row 	ext_fcf12387d91a2e5a).
+  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under \tenant_id='tenant_default', silo_id='silo_default' (verified row \text_fcf12387d91a2e5a).
   - **Open Defect:** Opening Knowledge Objects in Oracle Studio (http://localhost:3000/) returns empty results even when studio/.env.local sets VITE_OKP_DATA_MODE=local, VITE_OKP_TENANT_ID=tenant_default, and VITE_OKP_SILO_ID=silo_default.
-  - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (	enant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
+  - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (\tenant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
+
+## 2026-12-10 — [OWNER / HUMAN: UthieZz] Studio KnowledgeStore Wiring & Live Browser Verification
+- **Attribution:** Human Project Owner (UthieZz) — manual engineering & verification session on Windows (DESKTOP-4S2SLG4).
+- **Commits:**
+  -  2cde6af: Routed studio/src/App.tsx, KnowledgeObjectsBrowser.tsx, SearchPage.tsx, ChatService.ts, and SettingsModal.tsx from FirestoreService to KnowledgeStore (VITE_OKP_DATA_MODE=local).
+  - Merged okp2/fix-studio-read-path-scope (3a2c84d5, 24/24 targeted tests passed) +  2cde6af into main.
+- **Verification Evidence:**
+  - Full documentation record saved at docs/agent/OWNER_VERIFICATION_2026-12-10.md.
+  - Live UI verified at http://localhost:3000 (Knowledge Objects renders OKP Autonomous-Agent Audit — 6 December 2026 (Run 5) and Oracle Knowledge Platform — Autonomous Agent Audit from okp_local.db under 	enant_default/silo_default).
+- **Next Gate:** Ready for OKP3 independent verification on main.
