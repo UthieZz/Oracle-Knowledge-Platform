@@ -30,6 +30,10 @@ If a required specification is missing, **stop and report** rather than inventin
 
 ---
 
+## Multi-agent coordination (mandatory)
+
+OKP2 and OKP3 operate independently. Follow `docs/agent/AGENT_COORDINATION.md`: identify agent/task/mode, record starting SHA, confirm the single-writer scope, inspect changes since the previous run and avoid concurrent edits. Agent names do not imply fixed roles. Audits classify findings as New, Still open, Resolved, Regressed or Not rechecked; unchanged findings must not be repeatedly reported as new.
+
 ## Global objective (realigned)
 
 **Wrong objective (forbidden):** complete 100% of all P0–P5 categories in one continuous autonomous campaign.
