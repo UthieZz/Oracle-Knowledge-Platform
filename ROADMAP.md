@@ -1,6 +1,6 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
 
-**Agent context reconciled:** 2026-12-09. Latest observed main: `52fe254` (2026-12-05); latest recorded local runtime evidence: 2026-12-06.
+**Agent context reconciled:** 2026-12-09. Implementation/runtime baseline inspected: `52fe254` (2026-12-05); docs-only agent synchronization merged to main as `d9bd603` (2026-12-09). Latest recorded local runtime evidence: 2026-12-06.
 ## Recent verified advances (2026-12-06)
 
 - Windows local server compatibility fix recorded at `7f20c980`; local server/status tests passed (7 passed).
