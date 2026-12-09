@@ -1,155 +1,65 @@
-# Oracle Knowledge Platform — Gemini CLI Project Context
+# Oracle Knowledge Platform — Agent Context
 
-## Purpose
+**Reconciled:** 2026-12-09 | **Latest observed main:** `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05)
 
-Oracle Knowledge Platform (OKP) is a knowledge infrastructure system.
+## Mission
+OKP is local-first knowledge infrastructure. It transforms fragmented source material into reusable, structured, searchable and traceable knowledge. It is not primarily a chatbot or conversation archive.
 
-It transforms fragmented information from AI systems and other sources into reusable, searchable, traceable knowledge.
+## Current architecture
+```text
+Local source folder → Connector → SyncEvent / SyncEngine
+→ KnowledgeAccumulator → okc.models.knowledge_package.KnowledgePackage
+→ processing / validation → SQLiteExporter → SQLiteKnowledgeReader
+→ Retriever / ContextGateway → Studio local API → Oracle Studio
+```
+- `okc/` owns Connect, the local OKC API and canonical Connect IR.
+- `okc.models.knowledge_package.KnowledgePackage` is the sole canonical IR for the Connect path.
+- `src/` remains the legacy compiler/desktop UI and Gemini-importer surface. Its separate KnowledgePackage is legacy, not a second canonical IR.
+- `studio/` consumes knowledge; it does not compile it.
+- SQLite is the default local-pilot persistence/read path. Firestore remains an explicit Studio alternative, not the canonical IR or mandatory dual-write target.
+- Connectors emit events; KnowledgeAccumulator processes them. Connectors must not mutate the package directly.
+- Do not merge `src/` and `okc/` without consumer evidence, migration plan and regression coverage. Follow ADR-0001.
 
-OKP is not primarily a chatbot and is not a conversation archive.
+## Current checkpoint
+**P2 — Architecture Reconciliation and Full-Workflow Verification is ACTIVE.**
 
-The core value is:
+Latest repository commit observed: 2026-12-05 (`52fe254`). Latest recorded local runtime evidence: 2026-12-06.
 
-Many fragmented sources
-→ fewer high-quality knowledge artifacts
-→ reusable knowledge
-→ grounded AI reasoning
+Recorded evidence: Connect source-to-package and SQLite persistence/retrieval; EvidenceSpan/source timestamp continuity and tested tenant/silo filtering; Studio local read routes and API response contracts; AuthGate/Firestore rules emulator 5 passed under Temurin JDK 21.0.5 (2026-12-05); targeted P2 tests 19 passed (2026-12-05); Windows offline Python suite 278 passed (2026-12-06), excluding `tests/test_grounded_ask.py` because it requires `GEMINI_API_KEY`.
 
-## Core Architecture
+**Open P2 blocker:** On 2026-12-06, local upload + compile returned HTTP 200 and persisted KnowledgeObject rows in `okp_local.db` under `tenant_default/silo_default`, but Studio's Knowledge Objects view remained empty. Reproduce and trace the frontend read path and mode/scope alignment. See `docs/agent/P2_EXECUTION.md`. The 278-test run is not a complete full-suite pass. Do not claim the UI defect is fixed until a regression test proves Studio retrieves the compiled object.
 
-The established architecture is:
+## Priority sequence
+P0 maintain-only → **P2 ACTIVE** → P1 security/provenance/authorization → P3 local-pilot operability → P4 one business integration → P5 B2B readiness evidence. Work only the next incomplete acceptance item in the active priority. P2 is not complete.
 
-Sources
-→ Importers
-→ KnowledgePackage
-→ Analyzers / Compiler
-→ Canonical Knowledge
-→ Portable Exports + Firestore
-→ Oracle Studio
-→ Grounded AI interaction
+## Source-of-truth hierarchy
+1. Current working tree and remote repository: implementation.
+2. Reproducible tests and observed runtime: execution evidence.
+3. Deployed environment: deployment/runtime claims.
+4. Current ADRs and priority execution docs: accepted decisions and gates.
+5. Agent context/skills: operating rules.
+6. Historical chats, uploads and older audits: context only.
+A prior agent summary is not evidence. Reconcile dates and scopes; newer evidence supersedes stale notes only when its source is clear.
 
-Architectural ownership:
+## Required reading every run
+`GEMINI.md`; `.agents/skills/okp-core/SKILL.md`; `docs/DAILY_AGENT_PROMPT.md`; `docs/agent/AUTONOMOUS_OPERATING_DIRECTIVE.md`; `docs/agent/AGENT_COORDINATION.md`; `ROADMAP.md`; `docs/agent/P2_EXECUTION.md`; `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`; `docs/IMPLEMENTATION_OWNERSHIP.md`; `docs/P2_RUNTIME_ENTRYPOINTS.md`; `docs/AGENT_COMMIT_LOG.md`; then inspect git status, remote head, recent commits and only relevant code/tests.
 
-- KnowledgePackage / Compiler = canonical source of truth
-- Firestore = operational / published representation
-- Oracle Studio = application and interface
-- Gemini = reasoning / generation layer
+## Engineering rules
+- Preserve provenance, chronology, source identity, EvidenceSpan continuity and tenant/silo metadata.
+- Prefer deterministic processing. AI enriches knowledge; it does not replace traceability.
+- Keep import, normalize, process, enrich, validate, compile and package responsibilities separate.
+- Keep orchestration thin; do not put compiler logic in Studio or orchestration.
+- Make the smallest reversible change satisfying a documented acceptance criterion.
+- Inspect current code before editing. Never implement from a stale audit alone.
+- Never overwrite non-empty source/docs with placeholders or stubs.
+- Do not invent endpoints, schemas, test results or security guarantees.
+- Distinguish Implemented, Tested, Integration verified and Deployed.
+- Record exact commands, environment, pass/fail/skip counts and commit SHA.
+- Do not repeat expensive tests or discovery without a reason.
+- Do not claim B2B readiness or deployed multi-tenant authorization from local tests.
+- No paid infrastructure or billing-plan change without explicit owner approval.
 
-Do not reverse these responsibilities.
+## Agent coordination
+OKP2 and OKP3 are independent agents. Neither agent's summary is authoritative without repository evidence. Follow `docs/agent/AGENT_COORDINATION.md` for task ownership, overlap prevention, audit freshness and handoff. Agent names do not imply fixed roles; the scheduler must specify task and write scope.
 
-## Firebase-Native Direction (Hard Constraints)
-
-- Firebase project: oracle-knowledge-platform
-- Firebase Spark/no-cost plan is a HARD constraint.
-- No Blaze.
-- No billing.
-- No Cloud Run.
-- No paid Google Cloud infrastructure.
-- No Vertex AI.
-- No paid APIs/services.
-
-The intended runtime architecture is:
-
-Sources
-→ OKC Importers
-→ KnowledgePackage
-→ Compiler
-→ FirestoreExporter
-→ Firestore
-→ Oracle Studio (React/PWA)
-→ Gemini
-
-Do not recreate Flask as a permanent backend.
-
-## Knowledge Principles
-
-- Knowledge quality is more important than conversation volume.
-- Preserve provenance and traceability.
-- Preserve chronology and source relationships.
-- Distinguish facts, decisions, proposals, hypotheses and inferences.
-- Markdown is an export format, not the canonical knowledge model.
-- Prefer deterministic processing whenever sufficient.
-- Use AI where it materially improves knowledge quality.
-- AI enriches knowledge; it does not replace traceability.
-
-## Source of Truth Hierarchy
-
-1. Current working repository = implementation truth.
-2. Current deployed application = runtime truth.
-3. Current test/terminal output = execution evidence.
-4. GEMINI.md / OKP skill = persistent architectural context.
-5. Uploaded project documents = historical evidence unless verified against the current repository.
-
-## Current Development Phase
-
-The project is in implementation, verification, stabilization and shipping mode.
-
-Current Priority:
-
-Browser
-→ Oracle Studio Import
-→ source file
-→ existing importer
-→ KnowledgePackage
-→ existing compiler
-→ Firestore
-→ Studio refresh
-
-## Quota-Efficient Agent Workflow
-
-- Do not repeatedly rediscover architecture.
-- Read project context before searching.
-- Inspect only files necessary for the task.
-- Prefer targeted searches.
-- Do not repeatedly run expensive compilation.
-- Do not repeat already-proven tests unnecessarily.
-- Do not repeatedly retry failed API/quota operations.
-- Separate investigation, implementation and verification.
-- Stop when sufficient evidence has been obtained.
-- Prefer deterministic local inspection over unnecessary AI reasoning.
-
-## Grounded Chat
-
-Grounded Chat should retrieve evidence before generation:
-
-User question
-→ retrieval
-→ ranking
-→ context construction
-→ Gemini
-→ answer
-→ citation verification
-
-The objective is trustworthy, evidence-backed answers.
-
-If the knowledge base does not contain sufficient evidence, the system should be able to say so rather than inventing an answer.
-
-## Architectural Guardrails
-
-Do not:
-
-- turn OKP into a generic chatbot
-- make Markdown the canonical data model
-- discard provenance
-- put compiler business logic in React
-- make Gemini the compiler
-- spread Firestore business logic throughout unrelated layers
-- recreate Flask as a permanent backend without an explicit requirement
-- introduce infrastructure without measurable value
-- redesign stable architecture without evidence
-- build UI features before their underlying data contract exists
-- claim production readiness without evidence
-
-## Operating Principle
-
-For every engineering decision, ask:
-
-> How do we make fragmented information become trustworthy, reusable, searchable and traceable knowledge with the least unnecessary complexity?
-
-Preserve the architecture.
-Preserve provenance.
-Prefer deterministic processing.
-Use AI where it adds measurable value.
-Work incrementally.
-Verify before claiming.
-Do not waste quota rediscovering what OKP already knows.
+**Observe → establish evidence → make the smallest correct change → verify → record → hand off.**
