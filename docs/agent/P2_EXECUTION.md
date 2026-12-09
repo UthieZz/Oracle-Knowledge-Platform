@@ -1,7 +1,7 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
 **Status:** IN PROGRESS — core local workflow and route contracts have recorded passing evidence, but Studio Knowledge Objects visibility remains an open integration defect.
-**Last reconciled against:** `main` at `52fe25476dc7f371383111c53491446f64726bff`, observed 2026-12-09. Latest recorded local runtime evidence: 2026-12-06; no newer repository commit was present at reconciliation.
+**Implementation baseline inspected:** `main` at `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05), reconciled 2026-12-09 before the docs-only sync. **Documentation sync:** merged to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e` on 2026-12-09. Latest recorded local runtime evidence: 2026-12-06.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
 ## Mission
@@ -57,7 +57,7 @@ The following is documented in current `main`:
 
 ### Current checkpoint (reconciled 2026-12-09; latest runtime record 2026-12-06)
 
-- Latest observed main: `52fe25476dc7f371383111c53491446f64726bff` (commit dated 2026-12-05). No later repository commit was present at reconciliation.
+- Implementation/runtime baseline inspected: `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05). Documentation-only agent synchronization subsequently merged to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e` (2026-12-09).
 - Windows local server compatibility fix recorded at `7f20c980`; 278 offline Python tests passed on 2026-12-06, with `tests/test_grounded_ask.py` excluded because it requires `GEMINI_API_KEY`.
 - **Active P2 blocker:** Local upload + compile returned HTTP 200 and wrote KnowledgeObject rows to `okp_local.db` under `tenant_default/silo_default`, but Studio's Knowledge Objects view remained empty despite local-mode and matching `.env.local` settings.
 - Next run: reproduce against current main; trace Studio data-mode selection, request scope/query parameters, AuthGate and server/reader contract; add a regression test for the actual Studio read client; make the smallest proven correction; verify the UI. Do not assume the defect remains without reproducing it.
