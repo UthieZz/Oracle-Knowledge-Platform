@@ -1,7 +1,7 @@
 # OKP — PERMANENT AUTONOMOUS OPERATING DIRECTIVE
 
 **Status:** Binding for all scheduled and daily autonomous engineering runs.  
-**Updated:** 2026-11-29  
+**Updated:** 2026-12-09  
 **Authority:** This directive + `docs/DAILY_AGENT_PROMPT.md` + the active priority execution doc. Repository evidence outranks chat history.
 
 ---
@@ -35,17 +35,22 @@ P0 is maintain-only unless a proven regression appears.
 
 1. `docs/DAILY_AGENT_PROMPT.md`
 2. This file
-3. `docs/agent/P2_EXECUTION.md` (while P2 is active)
-4. `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` (binding Studio storage/data-mode decision)
-5. `ROADMAP.md`
-6. `docs/IMPLEMENTATION_OWNERSHIP.md`
-7. `docs/P2_RUNTIME_ENTRYPOINTS.md`
-8. `docs/AGENT_COMMIT_LOG.md`
-9. `git status` + recent commits + actual code/tests for the next incomplete row
+3. `docs/agent/AGENT_COORDINATION.md`
+4. `docs/agent/P2_EXECUTION.md` (while P2 is active)
+5. `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` (binding Studio storage/data-mode decision)
+6. `ROADMAP.md`
+7. `docs/IMPLEMENTATION_OWNERSHIP.md`
+8. `docs/P2_RUNTIME_ENTRYPOINTS.md`
+9. `docs/AGENT_COMMIT_LOG.md`
+10. `git status` + remote head + recent commits + actual code/tests for the next incomplete row
 
 If a required spec is missing: **stop and report**. Do not invent a replacement.
 
 ---
+
+## Two-agent coordination
+
+OKP2 and OKP3 are independent agents. Every scheduled task identifies its agent, task, mode and bounded write scope. Do not infer fixed roles from agent names. One agent owns writes; the other may audit read-only until handoff. Follow `docs/agent/AGENT_COORDINATION.md`. If another agent changed the same scope, stop and reconcile before editing.
 
 ## Hard prohibitions (corruption / hallucination guards)
 
