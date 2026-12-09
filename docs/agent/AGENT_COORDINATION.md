@@ -37,7 +37,7 @@ Do not reconstruct state from chat if a newer repository checkpoint exists.
 Classify each finding as **New**, **Still open**, **Resolved**, **Regressed**, or **Not rechecked**. Do not repeatedly present an unchanged issue as new. Track it by behavior/file, first-seen SHA, latest inspected SHA, status and required evidence. Reopen only if relevant code, tests, runtime behavior or impact changed. An agent's self-report is not independent verification: inspect diff/code/tests and run the narrowest relevant verification when possible.
 
 ## Current shared checkpoint
-Latest observed main: `52fe254` (2026-12-05); latest recorded local runtime evidence: 2026-12-06.
+Implementation/runtime baseline inspected before documentation sync: `52fe254` (2026-12-05). Documentation-only agent context sync merged to main as `d9bd603` (2026-12-09). Latest recorded local runtime evidence: 2026-12-06.
 - Active priority: P2 — Architecture Reconciliation and Full-Workflow Verification.
 - Open blocker: local upload + compile persisted KnowledgeObject rows in `okp_local.db`, but Studio's Knowledge Objects view displayed no results.
 - Inspect first: `studio/src/services/localApiStore.ts`, `studio/src/services/knowledgeStore.ts`, `studio/src/components/AuthGate.tsx`, Knowledge Objects browser component, and corresponding `okc/server/app.py` route/reader contract.
