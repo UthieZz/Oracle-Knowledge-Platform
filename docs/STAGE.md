@@ -1,6 +1,6 @@
 # OKP Stage — Reconciled 2026-12-09
 
-**Basis:** Latest observed repository head `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05), with latest recorded local runtime evidence dated 2026-12-06. This is a documentation reconciliation, not a fresh runtime test.
+**Basis:** Implementation/runtime baseline inspected at `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05), with latest recorded local runtime evidence dated 2026-12-06. Documentation-only agent sync subsequently merged to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e` (2026-12-09). This is a documentation reconciliation, not a fresh runtime test.
 
 ## Current stage
 
