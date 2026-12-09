@@ -1,3 +1,14 @@
+## 2026-12-09 — Agent context and multi-agent coordination documentation sync
+
+- Scope: documentation-only synchronization for OKP2 and OKP3; no production source, runtime behavior, IR or permissions changed.
+- Reconciled the agent context with the current local-first Connect architecture, the dual `okc/` / legacy `src/` ownership boundary, SQLite-default Studio path and explicit Firestore alternative.
+- Added `docs/agent/AGENT_COORDINATION.md` covering agent identity/task assignment, single-writer scope, stale-finding suppression, independent audit and handoff evidence.
+- Updated `GEMINI.md`, `.agents/skills/okp-core/SKILL.md`, `docs/DAILY_AGENT_PROMPT.md`, `docs/agent/AUTONOMOUS_OPERATING_DIRECTIVE.md`, `docs/agent/P2_EXECUTION.md`, `docs/P2_RUNTIME_ENTRYPOINTS.md`, `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`, `docs/IMPLEMENTATION_OWNERSHIP.md`, `docs/STAGE.md` and `ROADMAP.md`.
+- Current state retained: P2 remains IN PROGRESS. The 2026-12-06 local upload/compile observation (SQLite row persisted, Studio Knowledge Objects view empty) is now surfaced consistently as the active integration blocker.
+- Verification: documentation content/consistency checks performed during authoring; no application tests run because no production code changed. The docs-only branch itself is not a runtime verification.
+- Commit sequence: `f88efed9`, `b0ee684d`, `7586b95b`, `b2d5c2f9`, `597e84b8`, `09e5db98`, `90235c0f`, `47334e7f`, `dccfd99c`, `0a151d08`, followed by this runtime-map and log update.
+- Next: reproduce the Studio Knowledge Objects visibility defect against the current tree; do not assume it remains without retesting.
+
 ## 2026-12-05 — Third regression reconfirm on main a042861e
 
 - Problem: Scheduled continuity: inspect latest remote, verify cleanliness, rerun targeted suite.
