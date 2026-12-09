@@ -1,7 +1,7 @@
 # P2 Runtime Entry Points & Ownership Matrix
 
-**Last inspected:** 2026-12-05  
-**Source of truth:** Current `main` source. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
+**Last reconciled:** 2026-12-09. Code inventory last inspected 2026-12-05; latest recorded local runtime evidence 2026-12-06.  
+**Source of truth:** Current repository source plus explicitly dated test/runtime records. This is an evidence map, not a migration plan. Unknown or unverified behavior is labelled rather than inferred.
 
 ## Runtime map
 
@@ -18,7 +18,7 @@
 | Gemini importer | `src/importers/gemini_importer.py` | Native Python | Legacy importer maps into `src.models`. | Functional legacy surface per ownership record; migration not approved. |
 | Studio ImportPage | `studio/src` | Browser | User-facing import workflow. | Active consumer; inspect current page and auth wiring during P2. |
 | Studio API client | `studio/src/services/apiService.ts` | Browser | Calls `POST /api/import/upload`, `POST /api/compile`, `GET /api/pipeline/status`; sends tenant/silo fields. | Active import/compile client; contract counterpart is `okc/server/app.py`. Client-supplied scope is not authorization proof. |
-| Studio knowledge client | `studio/src/services/knowledgeStore.ts`, `studio/src/services/localApiStore.ts` | Browser | Defaults to local mode; calls `GET /api/dashboard`, `GET /api/knowledge-objects`, `POST /api/search`, and `GET /api/health`; Firestore alternative selected by `VITE_OKP_DATA_MODE=firestore`. | Active. Routes registered in okc/server/app.py and locked by tests/test_p2_studio_read_routes.py (7 passed, 2026-12-01). |
+| Studio knowledge client | `studio/src/services/knowledgeStore.ts`, `studio/src/services/localApiStore.ts` | Browser | Defaults to local mode; calls `GET /api/dashboard`, `GET /api/knowledge-objects`, `POST /api/search`, and `GET /api/health`; Firestore alternative selected by `VITE_OKP_DATA_MODE=firestore`. | Routes registered and locked by tests/test_p2_studio_read_routes.py (7 passed, 2026-12-01). **Open integration defect:** 2026-12-06 upload + compile persisted a KnowledgeObject, but Studio Knowledge Objects view returned empty. Client-to-UI read path not yet verified. |
 | Local OKC API | `okc/server/app.py` | Native Python / Flask | Receives upload, starts compile thread, reports job state, exports SQLite and indexes HybridRAG in pipeline; exposes health, dashboard, knowledge-objects list, and lexical search. | Active local API. Read routes registered and HTTP-tested (2026-12-01). No evidence of authenticated multi-tenant authorization. |
 | Legacy Studio API | `src/studio/api_server.py` | Native Python / Flask | Legacy dashboard, upload, compile, search/chat endpoints backed by `src.services`. | Legacy-active; no active code consumers found outside historical docs (2026-12-01 scan). Not interchangeable with the OKC API. |
 | Connect connector | `okc/connect/local_folder_connector.py` | Native Python | Emits create/update/delete SyncEvents with source and scope metadata. | Active; tests in `tests/test_local_folder_connector.py`. |
@@ -34,7 +34,7 @@
 
 ### Studio local SQLite data boundary
 
-The binding decision is `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. `KnowledgeStore` defaults to `LocalApiStore`; `VITE_OKP_DATA_MODE=firestore` selects `FirestoreService`. `SQLiteKnowledgeReader` already performs parameterized tenant/silo-scoped reads. The three read routes expected by `LocalApiStore` are now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed, 2026-12-01). Do not infer authenticated multi-tenant authorization from these local filters.
+The binding decision is `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`. `KnowledgeStore` defaults to `LocalApiStore`; `VITE_OKP_DATA_MODE=firestore` selects `FirestoreService`. `SQLiteKnowledgeReader` already performs parameterized tenant/silo-scoped reads. The three read routes expected by `LocalApiStore` are registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed, 2026-12-01). A 2026-12-06 live upload + compile persisted a KnowledgeObject row in the configured local SQLite database, but the Studio Knowledge Objects view remained empty. The frontend client-to-UI path still requires reproduction and an integration regression test. Do not infer authenticated multi-tenant authorization from local filters.
 
 Local mode intentionally bypasses Firebase AuthGate and uses local tenant/silo configuration. This is single-user/local-pilot behavior, not authenticated business multi-tenancy. The Firestore mode's Firebase claims/rules emulator verification is complete (2026-12-05); deployed verification remains open.
 
