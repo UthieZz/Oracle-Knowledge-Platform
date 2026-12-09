@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Search, MessageSquare, FileText, ArrowRight, Zap, Tag, Paperclip, Loader2 } from 'lucide-react';
-import { FirestoreService, SearchResult } from '../services/FirestoreService';
+import { SearchResult } from '../services/FirestoreService';
+import { KnowledgeStore } from '../services/knowledgeStore';
 
 const SearchPage = () => {
   const [query, setQuery] = useState('');
@@ -23,7 +24,7 @@ const SearchPage = () => {
   const performSearch = async () => {
     setIsSearching(true);
     try {
-      const data = await FirestoreService.search(query);
+      const data = await KnowledgeStore.search(query);
       setResults(data);
     } catch (err) {
       console.error("[SEARCH] Search error:", err);
@@ -139,7 +140,7 @@ const SearchPage = () => {
                 <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
                   {result.type}
                 </span>
-                <span className="text-gray-700">•</span>
+                <span className="text-gray-700">â€¢</span>
                 <span className="text-xs text-gray-500 font-semibold uppercase">
                   {result.source_platform || result.platform || 'General'}
                 </span>
@@ -171,3 +172,4 @@ const SearchPage = () => {
 };
 
 export default SearchPage;
+

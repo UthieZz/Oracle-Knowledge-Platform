@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { BookOpen, Search, X, Loader2, FileText, Layers } from 'lucide-react';
-import { FirestoreService, KnowledgeObject } from '../services/FirestoreService';
+import { KnowledgeObject } from '../services/FirestoreService';
+import { KnowledgeStore } from '../services/knowledgeStore';
 
 const KnowledgeObjectsBrowser = () => {
   const [data, setData] = useState<KnowledgeObject[]>([]);
@@ -13,7 +14,7 @@ const KnowledgeObjectsBrowser = () => {
 
   useEffect(() => {
     setIsLoading(true);
-    FirestoreService.getKnowledgeObjects(200)
+    KnowledgeStore.getKnowledgeObjects(200)
       .then(res => {
         setData(res);
         setIsLoading(false);
@@ -111,7 +112,7 @@ const KnowledgeObjectsBrowser = () => {
                         {item.source_platform || 'missing'}
                       </span>
                     </td>
-                    <td className="p-3 text-xs font-mono text-gray-500 max-w-xs truncate">{item.conversation_id || '—'}</td>
+                    <td className="p-3 text-xs font-mono text-gray-500 max-w-xs truncate">{item.conversation_id || 'â€”'}</td>
                     <td className="p-3">
                       {item.provenance_complete ? (
                         <span className="text-xs text-emerald-400">complete</span>
@@ -179,7 +180,7 @@ const KnowledgeObjectsBrowser = () => {
                 </div>
                 <h3 className="text-xl font-bold text-white">{selectedKO.title}</h3>
                 <p className="text-xs text-gray-500 mt-1 font-mono">
-                  file: {selectedKO.source_file || '—'} · conversation: {selectedKO.conversation_id || '—'}
+                  file: {selectedKO.source_file || 'â€”'} Â· conversation: {selectedKO.conversation_id || 'â€”'}
                 </p>
               </div>
               <button 
@@ -233,3 +234,4 @@ const KnowledgeObjectsBrowser = () => {
 };
 
 export default KnowledgeObjectsBrowser;
+

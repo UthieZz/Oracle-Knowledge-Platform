@@ -1,4 +1,5 @@
-import { FirestoreService, SearchResult } from "./FirestoreService";
+﻿import { SearchResult } from "./FirestoreService";
+import { KnowledgeStore } from "./knowledgeStore";
 import { CredentialService } from "./CredentialService";
 import {
   getModelById,
@@ -176,7 +177,7 @@ export const ChatService = {
 
     let contextResults: SearchResult[] = [];
     try {
-      contextResults = await FirestoreService.search(trimmedQuery);
+      contextResults = await KnowledgeStore.search(trimmedQuery);
     } catch (err) {
       console.error('[CHAT] Retrieval error:', err);
       return {
@@ -263,3 +264,4 @@ export const ChatService = {
     }
   },
 };
+

@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { X, Key, CheckCircle, AlertCircle, Database, RefreshCw, Shield, ExternalLink } from 'lucide-react';
 import { CredentialService } from '../services/CredentialService';
-import { FirestoreService, DashboardStats } from '../services/FirestoreService';
+import { DashboardStats } from '../services/FirestoreService';
+import { KnowledgeStore } from '../services/knowledgeStore';
 import {
   PROVIDERS,
   ProviderId,
@@ -49,7 +50,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
 
   const loadStats = async () => {
     try {
-      const data = await FirestoreService.getDashboardStats();
+      const data = await KnowledgeStore.getDashboardStats();
       setStats(data);
     } catch (e) {
       console.error('Error loading stats in settings:', e);
@@ -145,7 +146,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
             <label className="text-sm font-semibold text-white">Grounded Ask model</label>
             <p className="text-xs text-gray-400 leading-relaxed">
               Default is Gemini Flash (latest). Gemini 2.0 is retired and will be auto-migrated.
-              Free text also works via Groq and OpenRouter — use the matching provider key.
+              Free text also works via Groq and OpenRouter â€” use the matching provider key.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -172,7 +173,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
                 >
                   {modelsForProvider.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.label}{m.freeTier ? ' · free' : ' · paid/limited'}
+                      {m.label}{m.freeTier ? ' Â· free' : ' Â· paid/limited'}
                     </option>
                   ))}
                 </select>
@@ -206,7 +207,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Paste API key…"
+                placeholder="Paste API keyâ€¦"
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2 text-sm text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               <div className="flex justify-between items-center pt-1">
@@ -256,8 +257,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
             <div className="grid grid-cols-2 gap-2 text-gray-400 pt-1">
               <div>Project: <span className="font-mono text-gray-200">oracle-knowledge-platform</span></div>
               <div>Plan: <span className="font-mono text-gray-200">Firebase Spark (No-Cost)</span></div>
-              <div>Conversations: <span className="font-mono text-gray-200">{stats?.conversations ?? '—'}</span></div>
-              <div>Knowledge Objects: <span className="font-mono text-gray-200">{stats?.knowledge_objects ?? '—'}</span></div>
+              <div>Conversations: <span className="font-mono text-gray-200">{stats?.conversations ?? 'â€”'}</span></div>
+              <div>Knowledge Objects: <span className="font-mono text-gray-200">{stats?.knowledge_objects ?? 'â€”'}</span></div>
             </div>
             <div className="pt-2 flex justify-end">
               <button
@@ -286,3 +287,4 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onStatsR
 };
 
 export default SettingsModal;
+
