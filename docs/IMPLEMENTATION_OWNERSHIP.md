@@ -1,4 +1,4 @@
-# Implementation Ownership — Current Evidence (2026-11-27)
+# Implementation Ownership — Current Evidence (reconciled 2026-12-09)
 
 **Status:** Recorded from current main. Not a migration plan.
 
@@ -25,10 +25,12 @@ No automatic promotion or dual-write exists. Connectors never mutate KnowledgePa
 
 Do not merge `src/` and `okc/` without evidence of overlapping active use, a migration plan, and verification that both the Connect pilot and any remaining legacy compiler consumers continue to function. Prefer explicit ownership over speculative consolidation.
 
-This document records the current state so future sessions do not rediscover the dual surfaces.
+This document records current ownership boundaries. The 2026-12-09 reconciliation did not change runtime ownership; it aligned this map with the latest repository checkpoint and the 2026-12-06 Studio Knowledge Objects visibility finding.
 
 ## P2 verification companion
 
 This file records the durable ownership decision. The expanded runtime/consumer/contract matrix and unresolved verification items are maintained in `docs/P2_RUNTIME_ENTRYPOINTS.md`; the sequenced execution plan and closure criteria are in `docs/agent/P2_EXECUTION.md`.
+
+**Current P2 integration note (2026-12-06):** upload + compile persisted a KnowledgeObject row to local SQLite, but the Studio Knowledge Objects view returned empty results. The unresolved issue is at or beyond the Studio client-to-UI read path, not proof that the exporter failed. See `docs/agent/P2_EXECUTION.md` and `docs/AGENT_COMMIT_LOG.md`.
 
 Ownership documentation is not equivalent to end-to-end verification. In particular, Studio route alignment does not prove authenticated tenant/silo isolation, and the local pilot verification does not prove the full ContextGateway/Firebase authorization path.

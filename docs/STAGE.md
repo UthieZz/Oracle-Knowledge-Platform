@@ -1,36 +1,53 @@
-# OKP Stage — 2026-11-28
+# OKP Stage — Reconciled 2026-12-09
 
-**Basis:** Current main, reconciled 2026-12-01. Studio `knowledgeStore` defaults to local API (`VITE_OKP_DATA_MODE=local`) and preserves Firestore via `VITE_OKP_DATA_MODE=firestore`; `SQLiteKnowledgeReader` exists and is tenant/silo scoped. However, the inspected `okc/server/app.py` does not register the `/api/dashboard`, `/api/knowledge-objects`, or `/api/search` routes called by `LocalApiStore`. Treat the Studio local read path as incomplete until those Flask HTTP routes are implemented and tested. AuthGate skips Firebase in local mode; this is single-user/local-pilot behavior only. ImportPage accepts `.json,.txt,.md`. See ADR-0001 and P2 execution.
+**Basis:** Latest observed repository head `52fe25476dc7f371383111c53491446f64726bff` (2026-12-05), with latest recorded local runtime evidence dated 2026-12-06. This is a documentation reconciliation, not a fresh runtime test.
 
-## Knowledge Core
-- Canonical KnowledgePackage (okc/models) is the sole IR.
-- Provenance, source IDs, tenant/silo preserved.
-- Permission model: pilot default keeps missing visible; explicit deny enforced; strict mode available via OKP_STRICT_PERMISSIONS.
-- Delivery boundaries honor explicit deny; strict mode excludes missing when source identity present.
+## Current stage
 
-## OKP Connect local-folder pilot
-- LocalFolderConnector + persistent snapshot, SQLite SyncEngine, KnowledgeAccumulator implemented and targeted-tested.
-- Health CLI and recovery CLI present.
-- Operator guide and Docker packaging example exist.
-- scripts/verify_local_pilot.py provides single-command runtime verification of the clean local path (import → accumulate → export → search) plus restart+update+deletion convergence.
+**P2 — Architecture Reconciliation and Full-Workflow Verification: IN PROGRESS.**
 
-## Local OKC server (okc/server/app.py)
-- Upload/compile path honors OKP_STRICT_PERMISSIONS for HybridRAG index and SQLite export.
-- Read path: SQLiteKnowledgeReader serves dashboard, knowledge-objects, search (tenant/silo scoped).
-- /api/health reports readiness details including sqlite_readable.
-- Entry point wired: `python run.py server` launches the server expected by studio (default 127.0.0.1:5000). Studio Vite remains separate (`python run.py studio`).
-- Studio: KnowledgeStore routes Dashboard / KO browser / Search / Chat retrieval to local API by default; FirestoreService preserved for VITE_OKP_DATA_MODE=firestore.
+The local Connect workflow, KnowledgePackage persistence/retrieval boundaries, Studio API route contracts and AuthGate rules-emulator behavior have recorded passing evidence. However, a live local upload + compile persisted a KnowledgeObject to SQLite while Studio's Knowledge Objects view still displayed an empty result. This prevents P2 closure.
 
-## Dual surfaces
-- Connect owns okc/ + Pydantic KnowledgePackage.
-- src/ remains for legacy compiler/UI and Gemini importer.
-- `python run.py compiler` now emits a deprecation warning directing operators to the okc/ surfaces (server, verify_local_pilot, connect worker). No functional change to the legacy path.
-- No merge without further evidence. See docs/IMPLEMENTATION_OWNERSHIP.md.
+## Current architecture
+```text
+Local source folder → Connector → SyncEvent / SyncEngine
+→ KnowledgeAccumulator → okc.models.knowledge_package.KnowledgePackage
+→ processing / validation → SQLiteExporter → SQLiteKnowledgeReader
+→ Retriever / ContextGateway → Local OKC API → Oracle Studio
+```
+- `okc/` owns Connect, the local API and canonical Connect IR.
+- `okc.models.knowledge_package.KnowledgePackage` is the sole canonical IR for this path.
+- `src/` remains the legacy compiler/desktop UI/Gemini importer surface until a separately evidenced migration is approved.
+- Studio defaults to the local API and retains Firestore as an explicit alternative through `VITE_OKP_DATA_MODE=firestore`.
+- SQLite and Firestore are persistence/delivery boundaries, not competing knowledge models.
+- Local AuthGate bypass and client/environment-provided tenant/silo scope are single-user local-pilot behavior only.
 
-## Context-Aware Reasoning (locked design)
-- Deterministic suite green. 38 passed. No deviation from locked contracts.
+See `docs/IMPLEMENTATION_OWNERSHIP.md` and ADR-0001.
 
-## Next
-P0: journal reliability locked. Block 2 local Studio read path landed. Prefer remaining P1 delivery boundary or full flask-backed HTTP verification of the new routes. Do not treat unit suite green as B2B readiness.
+## Recorded verification evidence
 
-**Not claimed:** production-grade multi-tenant authorization, full fail-closed default, B2B readiness, or runtime-verified Studio/Firestore deployment.
+| Area | Recorded evidence | Boundary |
+|---|---|---|
+| Connect → KnowledgePackage → SQLite → retrieval / ContextGateway | P2 end-to-end tests passed; source identity, EvidenceSpan continuity and tested tenant/silo filtering covered | Does not prove deployed authorization |
+| Studio API contracts | 8 tests passed for upload/status/compile response shapes | Does not prove browser UI renders compiled objects |
+| Studio local read routes | 7 route tests passed | Does not prove Studio client selects expected mode/scope or consumes the result |
+| Targeted P2 regression | 19 tests passed on 2026-12-05 | Recorded run, not rerun on 2026-12-09 |
+| AuthGate / Firestore rules emulator | 5 passed under Temurin JDK 21.0.5 on 2026-12-05 | Deployed authorization remains unverified |
+| Windows offline Python suite | 278 passed on 2026-12-06, excluding `tests/test_grounded_ask.py` because `GEMINI_API_KEY` was unavailable | Not a complete full-suite pass |
+| Local upload + compile | HTTP 200; KnowledgeObject row persisted in `okp_local.db` under `tenant_default/silo_default` | Studio Knowledge Objects view still returned empty |
+
+## Active P2 blocker and next action
+
+Reproduce the 2026-12-06 visibility defect against the current tree. Trace `studio/src/services/localApiStore.ts`, `studio/src/services/knowledgeStore.ts`, `studio/src/components/AuthGate.tsx`, the Knowledge Objects browser component, the matching `okc/server/app.py` routes, `SQLiteKnowledgeReader` and the configured SQLite path.
+
+Determine whether the mismatch is data-mode selection, tenant/silo scope, query parameters, response mapping or UI filtering. Do not guess. Add a regression test proving the Studio read client retrieves the object produced by upload + compile, then verify the browser/UI path. Make only the smallest demonstrated correction.
+
+## Remaining boundaries
+
+- Local pilot scope values are not trusted business identity.
+- Deployed multi-tenant authorization remains unverified.
+- B2B readiness is not established by local tests, emulator tests or a green build.
+- Do not merge `src/` and `okc/` without consumer evidence, a migration plan and regression coverage.
+- P2 remains IN PROGRESS until every acceptance criterion in `docs/agent/P2_EXECUTION.md` has reproducible evidence.
+
+**Authority:** `docs/agent/P2_EXECUTION.md` defines P2 acceptance. `ROADMAP.md` defines priority sequence. Current code and new reproducible evidence supersede this snapshot.

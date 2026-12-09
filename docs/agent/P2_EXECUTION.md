@@ -1,7 +1,7 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
-**Status:** IN PROGRESS — architecture ownership is documented; full cross-surface workflow and security verification are not yet proven.
-**Last reconciled against:** `main`, 2026-12-05.
+**Status:** IN PROGRESS — core local workflow and route contracts have recorded passing evidence, but Studio Knowledge Objects visibility remains an open integration defect.
+**Last reconciled against:** `main` at `52fe25476dc7f371383111c53491446f64726bff`, observed 2026-12-09. Latest recorded local runtime evidence: 2026-12-06; no newer repository commit was present at reconciliation.
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 
 ## Mission
@@ -45,15 +45,19 @@ The following is documented in current `main`:
 | Persistence-to-retrieval workflow | VERIFIED | `tests/test_p2_e2e_workflow.py`: LocalFolderConnector → KnowledgePackage IR v2 → SQLiteExporter → SQLiteKnowledgeReader → KnowledgePackageRetriever → ContextGateway. No mocks on the persistence or retrieval boundary. |
 | EvidenceSpan/source timestamp continuity | VERIFIED | Same test locks `span.span_id`, `span.timestamp`, and `evidence_ids` continuity into ContextGateway items. |
 | Tenant/silo isolation at retrieval | VERIFIED | Same test locks cross-tenant and cross-silo empty results at both SQLiteKnowledgeReader and ContextGateway. |
-| Studio/API contract | VERIFIED (local read path) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. Reconfirmed 19 targeted passed 2026-12-05. |
+| Studio/API contract | VERIFIED (route/API contract only) | Upload/status/compile shapes locked by `tests/test_p2_studio_api_contract.py` (8 passed). Dashboard/knowledge-objects/search routes now registered in `okc/server/app.py` and locked by `tests/test_p2_studio_read_routes.py` (7 passed). Fail-closed missing-scope behavior confirmed. Local pilot still accepts client-supplied scope. Frontend build green after vite-env.d.ts. Reconfirmed 19 targeted passed 2026-12-05. |
 | AuthGate/Firebase authorization | VERIFIED (rules emulator) | Rules source identical (root + studio/firestore.rules). Unit test `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) executed under Firestore emulator (Temurin JDK 21.0.5): 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Emulator execution confirmed 2026-12-05. Local AuthGate bypass remains single-user pilot only; not deployed multi-tenant authorization. |
+| Studio Knowledge Objects UI visibility | BLOCKED | 2026-12-06 live local upload + compile persisted a KnowledgeObject row in `okp_local.db` for `tenant_default/silo_default`, but Studio's Knowledge Objects view returned empty results despite local mode and matching environment scope. Trace frontend mode/scope/query routing and prove the Studio read client retrieves the persisted object. |
 | Regression/full-suite verification | RECORDED | Full Python suite: 271 passed, 4 failed (all in `tests/test_grounded_ask.py`, legacy ChatService; GEMINI_API_KEY missing). P2 path unaffected. Studio build: `npm run build` succeeds (tsc + vite) after adding `studio/src/vite-env.d.ts`. Targeted P2 suite reconfirmed 19 passed 2026-12-05 (three times). |
 | Documentation closure | IN PROGRESS | Maintain this file, runtime map, ownership record, log and roadmap together. |
 
 **Last completed action:** 2026-12-05 fourth regression reconfirm on main (a5973db6). 19 targeted P2 tests passed (0.37s). Corrected stale Studio routes note in runtime entrypoints. Ownership map confirmed. No production IR or permission contract change.
 
-**Next action:** Maintain ownership map. Confirm no regressions. Remaining open items are intentional local-pilot scope behavior and deployed multi-tenant authorization (out of scope for local pilot). Do not mark full P2 100% until all acceptance criteria have reproducible evidence.
+**Next action:** Reproduce and trace the Studio Knowledge Objects visibility defect. Inspect `studio/src/services/localApiStore.ts`, `studio/src/services/knowledgeStore.ts`, `studio/src/components/AuthGate.tsx`, the Knowledge Objects browser component, and the matching `okc/server/app.py` route/reader contract. Add a regression test that exercises the Studio client path and proves a KnowledgeObject created by upload + compile is returned for the configured tenant/silo. Fix only the demonstrated mismatch, then verify the browser/UI path. Keep local-pilot scope limitations and deployed multi-tenant authorization separate. Do not mark P2 100% until every acceptance criterion has reproducible evidence.
 
-### Checkpoint Note (2026-12-06)
-- Windows local server (okc/server/app.py) and 278 offline tests verified passing (7f20c980).
-- **Active P2 Blocker:** Local upload + compile writes KnowledgeObject rows to okp_local.db under 	enant_default/silo_default, but Studio's Knowledge Objects view does not display them yet despite .env.local overrides. Next run must trace and fix the frontend knowledgeStore/localApiStore/AuthGate scope or mode mismatch.
+### Current checkpoint (reconciled 2026-12-09; latest runtime record 2026-12-06)
+
+- Latest observed main: `52fe25476dc7f371383111c53491446f64726bff` (commit dated 2026-12-05). No later repository commit was present at reconciliation.
+- Windows local server compatibility fix recorded at `7f20c980`; 278 offline Python tests passed on 2026-12-06, with `tests/test_grounded_ask.py` excluded because it requires `GEMINI_API_KEY`.
+- **Active P2 blocker:** Local upload + compile returned HTTP 200 and wrote KnowledgeObject rows to `okp_local.db` under `tenant_default/silo_default`, but Studio's Knowledge Objects view remained empty despite local-mode and matching `.env.local` settings.
+- Next run: reproduce against current main; trace Studio data-mode selection, request scope/query parameters, AuthGate and server/reader contract; add a regression test for the actual Studio read client; make the smallest proven correction; verify the UI. Do not assume the defect remains without reproducing it.
