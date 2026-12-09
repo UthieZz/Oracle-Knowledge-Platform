@@ -1,4 +1,13 @@
 # OKP Roadmap — Knowledge Infrastructure, Connect Reliability, and B2B Pilot
+
+**Agent context reconciled:** 2026-12-09. Latest observed main: `52fe254` (2026-12-05); latest recorded local runtime evidence: 2026-12-06.
+## Recent verified advances (2026-12-06)
+
+- Windows local server compatibility fix recorded at `7f20c980`; local server/status tests passed (7 passed).
+- Offline Python suite: 278 passed, 0 failed, with `tests/test_grounded_ask.py` excluded because it requires `GEMINI_API_KEY`. This is not a complete full-suite pass.
+- Live local upload + compile returned HTTP 200 and persisted a KnowledgeObject row in `okp_local.db` under `tenant_default/silo_default`.
+- **Open Studio integration defect:** Oracle Studio's Knowledge Objects view returned empty results despite the persisted row and matching local-mode scope configuration. P2 remains open; trace the Studio read client/data-mode/scope path and add a regression test proving retrieval of the compiled object.
+
 ## Recent verified advances (2026-12-05)
 - P2 AuthGate/Firebase rules emulator VERIFIED: `studio/tests/firestore.rules.test.mjs` (modular API, firebase 12.19.0) under Temurin JDK 21.0.5 → 5 passed, 0 failed. Locks unauthenticated deny, missing-claim deny, matching-claim allow, admin allow, write deny. Prior service registration failure resolved. Local workflow reconfirmed. No production IR change.
 - Restored corrupted `docs/agent/P2_EXECUTION.md` (placeholder overwrite).
@@ -34,9 +43,9 @@ Implementation, recorded test evidence, runtime verification and planned work ar
 ## Active priorities
 
 ### P2 — Architecture Reconciliation and Full-Workflow Verification
-**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes are tested. Studio build green. Full-suite regression recorded. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05).
-**Gaps:** Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified (out of scope for local pilot).
-**Next:** Maintain ownership map and checkpoint. Expand remaining runtime unknowns only on new evidence. Confirm no regressions.
+**Status:** IN PROGRESS. Runtime ownership documented. Local source-to-package, SQLite persistence-to-reader, EvidenceSpan continuity, and tenant/silo isolation at tested retrieval boundaries are VERIFIED. Upload/compile/status API response shapes and the three local read routes are tested. Studio build green. AuthGate/Firebase rules emulator VERIFIED (5 passed under JDK 21, 2026-12-05). A 2026-12-06 live local test exposed an unresolved integration defect: compile persists KnowledgeObject rows, but Studio's Knowledge Objects view returns empty results.
+**Gaps:** Studio Knowledge Objects end-to-end visibility is unresolved (P2 blocker). Local AuthGate bypass/client-supplied scope is single-user pilot behavior, not business authorization. Deployed multi-tenant authorization remains unverified (out of scope for local pilot).
+**Next:** Reproduce and trace the Studio Knowledge Objects visibility defect across `localApiStore`, `knowledgeStore`, AuthGate, the browser component and server/reader contract. Add a regression test proving the Studio read client returns the object produced by upload + compile. Fix only the demonstrated mismatch; update checkpoint and ownership map with fresh evidence.
 **Acceptance:** See `docs/agent/P2_EXECUTION.md`. P2 is 100% only when all listed criteria have reproducible evidence.
 
 ### P1 — (subsequent after P2)
