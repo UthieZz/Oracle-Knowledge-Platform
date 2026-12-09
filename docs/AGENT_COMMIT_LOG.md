@@ -6,7 +6,7 @@
 - Updated `GEMINI.md`, `.agents/skills/okp-core/SKILL.md`, `docs/DAILY_AGENT_PROMPT.md`, `docs/agent/AUTONOMOUS_OPERATING_DIRECTIVE.md`, `docs/agent/P2_EXECUTION.md`, `docs/P2_RUNTIME_ENTRYPOINTS.md`, `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md`, `docs/IMPLEMENTATION_OWNERSHIP.md`, `docs/STAGE.md` and `ROADMAP.md`.
 - Current state retained: P2 remains IN PROGRESS. The 2026-12-06 local upload/compile observation (SQLite row persisted, Studio Knowledge Objects view empty) is now surfaced consistently as the active integration blocker.
 - Verification: documentation content/consistency checks performed during authoring; no application tests run because no production code changed. The docs-only branch itself is not a runtime verification.
-- Commit sequence: `f88efed9`, `b0ee684d`, `7586b95b`, `b2d5c2f9`, `597e84b8`, `09e5db98`, `90235c0f`, `47334e7f`, `dccfd99c`, `0a151d08`, followed by this runtime-map and log update.
+- Review/merge: PR #15 was merged by squash to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e`. The listed branch commits were squashed and are not separate commits on main. Runtime-map and log follow-up commits were applied after the merge.
 - Next: reproduce the Studio Knowledge Objects visibility defect against the current tree; do not assume it remains without retesting.
 
 ## 2026-12-05 — Third regression reconfirm on main a042861e
