@@ -323,12 +323,14 @@ class GeminiImporter(Importer):
         KnowledgePackage
             The same *package* with new conversations appended.
 
-        Raises
-        ------
-        GeminiImportError
-            If *all* discovered files fail validation.  If only some files
-            fail the errors are recorded in the import manifest and import
-            continues with the remaining files.
+        Notes
+        -----
+        Validation and I/O failures for individual files are recorded in
+        ``package.metadata["import_manifest"]["errors"]`` and do not raise.
+        The caller (ImportService) inspects the manifest and marks status
+        ``Error`` when any errors are present.  Downstream stages must not
+        treat a package with non-empty import errors as fully trusted
+        without explicit review.
         """
         self._reset_stats()
         self._progress(0.0, "Starting Gemini import…")
