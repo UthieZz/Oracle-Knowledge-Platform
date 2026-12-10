@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 ## 2026-12-09 — Agent context and multi-agent coordination documentation sync
 
 - Scope: documentation-only synchronization for OKP2 and OKP3; no production source, runtime behavior, IR or permissions changed.
@@ -10,7 +9,6 @@
 - Review/merge: PR #15 was merged by squash to main as `d9bd6039f34ce78df8976d64bd67b2011e32c85e`. The listed branch commits were squashed and are not separate commits on main. Runtime-map and log follow-up commits were applied after the merge.
 - Next: reproduce the Studio Knowledge Objects visibility defect against the current tree; do not assume it remains without retesting.
 
-=======
 ## 2026-12-07 — Documentation closure: P2 marked READY FOR ACCEPTANCE
 
 - Problem: All in-scope P2 workstreams verified with reproducible evidence; Documentation closure remained IN PROGRESS. Anti-loop rules prohibit pure reconfirm commits.
@@ -27,7 +25,6 @@
 - Status: P2 remains IN PROGRESS. Local workflow + default scope alignment verified. Deployed multi-tenant authorization out of scope. Client-supplied scope still intentional local-pilot limitation.
 - Next: Maintain ownership map. Confirm no regressions. Do not mark 100%. Do not start P1.
 
->>>>>>> okp2/fix-studio-read-path-scope
 ## 2026-12-05 — Third regression reconfirm on main a042861e
 
 - Problem: Scheduled continuity: inspect latest remote, verify cleanliness, rerun targeted suite.
