@@ -55,11 +55,8 @@ class TestFirestoreExporter(unittest.TestCase):
         ))
         return package
 
-    @patch("src.exporters.firestore_exporter.firestore.Client")
-    def test_export(self, mock_client):
+    def test_export(self):
         mock_db = MagicMock()
-        mock_client.return_value = mock_db
-
         exporter = self._exporter(mock_db)
         package = self._complete_package()
         exporter.export(package)
@@ -86,8 +83,7 @@ class TestFirestoreExporter(unittest.TestCase):
         self.assertEqual(found_entity["source_file"], "gemini_export.json")
         self.assertEqual(found_entity["provenance"]["conversation_id"], "conv1")
 
-    @patch("src.exporters.firestore_exporter.firestore.Client")
-    def test_export_rejects_incomplete_ko_provenance(self, mock_client):
+    def test_export_rejects_incomplete_ko_provenance(self):
         mock_db = MagicMock()
         exporter = self._exporter(mock_db)
         package = KnowledgePackage()
