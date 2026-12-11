@@ -69,3 +69,19 @@
   - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under \tenant_id='tenant_default', silo_id='silo_default' (verified row \text_fcf12387d91a2e5a).
   - **Open Defect:** Opening Knowledge Objects in Oracle Studio (http://localhost:3000/) returns empty results even when studio/.env.local sets VITE_OKP_DATA_MODE=local, VITE_OKP_TENANT_ID=tenant_default, and VITE_OKP_SILO_ID=silo_default.
   - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (\tenant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
+
+## 2026-12-10 — F1–F5 integrity remediation (source hygiene + Gemini failure docs)
+
+- Problem: Residual tracked `__pycache__/__init__.py` placeholders (16 files) violated source-data protection / repository hygiene. GeminiImporter.import_data docstring claimed individual-file failures raise; implementation and tests record them in import_manifest["errors"] and do not raise.
+- Change: `git rm --cached` of the 16 tracked pycache placeholders (`.gitignore` already excludes them). No source data deleted. Aligned GeminiImporter.import_data docstring to match non-raising error-to-manifest behaviour and note that ImportService marks status "Error" and downstream must not treat error-bearing packages as fully trusted without review. Commit e39f2083.
+- Verification: Gemini importer suite 31 passed; identity + related 37 passed total. No residual tracked `__pycache__`. Targeted P2 suite remained 24 passed.
+- Status: F1 (hygiene) and F2/F3 (Gemini integrity / deterministic failure handling) VERIFIED FIXED. P2 remains READY FOR ACCEPTANCE. Branch not yet merged to origin/main.
+- Next: OKP3 independent verification. Do not start P1.
+
+## 2026-12-11 — Provenance test hygiene (FirestoreExporter independence)
+
+- Problem: tests/test_firestore_exporter.py patched firestore.Client, which fails collection when google.cloud.firestore is absent (Client is None).
+- Change: Removed unnecessary `@patch` (client always injected in the tests). Preserves incomplete-KO-provenance rejection assertion. Commit f7bbabe1.
+- Verification: tests/test_firestore_exporter.py 3 passed. Targeted P2 suite 24 passed. Gemini + identity + client-defaults 47 passed on current HEAD.
+- Status: Provenance rejection path locked and independent of optional GCP SDK. P2 READY FOR ACCEPTANCE on okp2/fix-studio-read-path-scope at f7bbabe1. Deployed multi-tenant auth out of scope.
+- Next: Owner merge or OKP3 independent verification. Maintain ownership map. Do not mark project complete. Do not start P1.

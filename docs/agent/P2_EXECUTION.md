@@ -56,3 +56,8 @@ The following is documented in current `main`:
 
 ### Checkpoint Note (2026-12-07)
 - Branch okp2/fix-studio-read-path-scope at 7cc1d035 (pushed). Targeted P2 suite 24 passed. Studio default-scope alignment locked. All in-scope criteria met.
+
+## Post-closure integrity (2026-12-10 / 2026-12-11)
+
+After documentation closure, residual tracked `__pycache__` placeholders were removed from the index (commit e39f2083) and GeminiImporter.import_data docstring was aligned with its non-raising, error-to-manifest failure behaviour. Provenance tests in tests/test_firestore_exporter.py were made independent of the optional google.cloud.firestore package (commit f7bbabe1). Targeted P2 suite remains 24 passed; Gemini + identity + related suites green. No change to architectural ownership or runtime contracts. P2 remains READY FOR ACCEPTANCE. Branch okp2/fix-studio-read-path-scope at f7bbabe1 (not yet merged to origin/main).
+
