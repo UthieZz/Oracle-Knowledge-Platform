@@ -61,3 +61,9 @@ The following is documented in current `main`:
 
 After documentation closure, residual tracked `__pycache__` placeholders were removed from the index (commit e39f2083) and GeminiImporter.import_data docstring was aligned with its non-raising, error-to-manifest failure behaviour. Provenance tests in tests/test_firestore_exporter.py were made independent of the optional google.cloud.firestore package (commit f7bbabe1). Targeted P2 suite remains 24 passed; Gemini + identity + related suites green. No change to architectural ownership or runtime contracts. P2 remains READY FOR ACCEPTANCE. Branch okp2/fix-studio-read-path-scope at f7bbabe1 (not yet merged to origin/main).
 
+
+### Checkpoint Note (2026-12-11 autonomous reconfirm)
+- Branch okp2/fix-studio-read-path-scope at 325adcd6 (up to date with origin). Working tree clean.
+- Targeted P2 suite 24 passed. Gemini + identity + provenance related 41 passed.
+- F1–F5 integrity (source hygiene, Gemini failure handling, provenance tests) remains VERIFIED FIXED. No regressions.
+- P2 remains READY FOR ACCEPTANCE. Next: owner merge or OKP3 independent verification. Do not start P1.
