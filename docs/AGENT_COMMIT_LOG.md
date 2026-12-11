@@ -93,3 +93,16 @@
 - Verification: Targeted P2 suite (`test_p2_e2e_workflow.py` + `test_p2_studio_read_routes.py` + `test_p2_studio_api_contract.py` + `test_p2_studio_client_defaults.py`) → **24 passed, 0 failed** in ~8s. Gemini + identity + provenance related (`test_gemini_importer.py` + `test_knowledge_package_identity.py` + `test_firestore_exporter.py` + `test_export_service_strict_provenance.py` + `test_knowledge_object_provenance.py`) → **41 passed**. Working tree clean. No residual tracked `__pycache__`. Branch up to date with origin.
 - Status: P2 remains READY FOR ACCEPTANCE. F1–F5 integrity remediation and provenance test hygiene remain VERIFIED FIXED. Deployed multi-tenant authorization and client-supplied scope overrides remain out of scope / intentional local-pilot limitations.
 - Next: Owner merge of okp2/fix-studio-read-path-scope or OKP3 independent verification. Maintain ownership map. Do not mark project complete. Do not start P1.
+
+## 2026-12-11 — Fresh independent verification (20:15 UTC)
+
+- Problem: Scheduled autonomous continuity cycle under permanent engineering mandate. Reconfirm repository state, F1–F5 integrity, and targeted P2 suite after prior continuity docs on 5f394be2.
+- Change: No production or test code change. Fresh verification only.
+- Verification:
+  - Branch `okp2/fix-studio-read-path-scope` at `5f394be2`, clean, up to date with `origin/okp2/fix-studio-read-path-scope`.
+  - Targeted P2 suite (`test_p2_e2e_workflow.py` + `test_p2_studio_read_routes.py` + `test_p2_studio_api_contract.py` + `test_p2_studio_client_defaults.py`) → **24 passed, 0 failed** in 14.80s (PYTHONPATH=.deps:.).
+  - Gemini + identity + provenance related (`test_gemini_importer.py` + `test_knowledge_package_identity.py` + `test_knowledge_object_provenance.py` + `test_firestore_exporter.py` + `test_grok_single_file_and_provenance.py` + `test_export_service_strict_provenance.py`) → **44 passed**.
+  - Core integrity subset (Gemini + identity) → **33 passed**.
+  - No residual tracked `__pycache__` or `.pyc`. Working tree clean.
+- Status: F1–F5 remain VERIFIED FIXED. P2 remains READY FOR ACCEPTANCE. Deployed multi-tenant authorization and client-supplied scope overrides remain out of scope / intentional local-pilot limitations.
+- Next: Await project-owner merge of `okp2/fix-studio-read-path-scope` or proceed to OKP3 independent verification of full branch. Maintain ownership map. Do not mark project complete. Do not start P1.
