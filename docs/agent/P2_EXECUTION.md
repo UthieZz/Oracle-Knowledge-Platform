@@ -67,3 +67,9 @@ After documentation closure, residual tracked `__pycache__` placeholders were re
 - Targeted P2 suite 24 passed. Gemini + identity + provenance related 41 passed.
 - F1–F5 integrity (source hygiene, Gemini failure handling, provenance tests) remains VERIFIED FIXED. No regressions.
 - P2 remains READY FOR ACCEPTANCE. Next: owner merge or OKP3 independent verification. Do not start P1.
+
+### Checkpoint Note (2026-12-12 autonomous reconfirm)
+- Branch okp2/fix-studio-read-path-scope at 746e6065 (ahead of origin by 2; docs continuity). Working tree clean.
+- Targeted P2 suite 24 passed in 5.08s. Gemini + identity + provenance related 44 passed in 4.19s.
+- F1–F5 integrity (source hygiene, Gemini failure handling, provenance tests) remains VERIFIED FIXED. No regressions.
+- P2 remains READY FOR ACCEPTANCE. Next: owner merge or OKP3 independent verification. Do not start P1.
