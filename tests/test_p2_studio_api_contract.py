@@ -4,10 +4,6 @@ Locks the actual response shapes of the endpoints expected by
 studio/src/services/apiService.ts. Does not claim authentication
 or multi-tenant authorization (local pilot accepts client-supplied
 tenant/silo and falls back to defaults).
-
-Known mismatch (recorded, not papered over):
-  Client IngestResponse interface expects file_path, tenant_id, silo_id.
-  Server returns {job_id, status, message}. Job stores the scope internally.
 """
 
 from __future__ import annotations
@@ -33,7 +29,7 @@ def client():
 
 
 def test_upload_returns_job_id_status_message(client, tmp_path, monkeypatch):
-    """POST /api/import/upload returns the actual contract used by the server."""
+    """POST /api/import/upload returns the IngestResponse contract expected by Studio."""
     monkeypatch.setenv("OKC_UPLOAD_DIR", str(tmp_path))
     # Force re-read of UPLOAD_DIR if module-level; tests use the live module.
     server_app.UPLOAD_DIR = tmp_path
@@ -50,13 +46,12 @@ def test_upload_returns_job_id_status_message(client, tmp_path, monkeypatch):
     )
     assert resp.status_code == 200
     body = resp.get_json()
-    assert set(body.keys()) >= {"job_id", "status", "message"}
+    assert set(body.keys()) >= {"job_id", "status", "message", "file_path", "tenant_id", "silo_id"}
     assert body["status"] == "idle"
     assert body["job_id"].startswith("job_")
-    # Explicitly does NOT return the fields the TS interface currently declares
-    assert "file_path" not in body
-    assert "tenant_id" not in body
-    assert "silo_id" not in body
+    assert body["tenant_id"] == "contract-tenant"
+    assert body["silo_id"] == "contract-silo"
+    assert Path(body["file_path"]).exists()
 
     # Scope is stored on the job
     job = server_app._get_job(body["job_id"])
