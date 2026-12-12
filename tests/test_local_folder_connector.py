@@ -1136,7 +1136,6 @@ def test_concurrent_source_mutation_during_quarantine_recovery_converges(tmp_pat
     assert health["queued"] == 0
     assert health["failed"] == 0
 
-
 def test_local_folder_empty_directory_produces_no_events(tmp_path):
     """Empty watched directory must yield an empty initial sync."""
     root = tmp_path / "empty"

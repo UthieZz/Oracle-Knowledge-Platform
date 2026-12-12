@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+const API_BASE_URL = import.meta.env.VITE_OKP_API_URL || import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000/api";
 
 export interface PipelineStatus {
   job_id: string;
@@ -9,6 +9,7 @@ export interface PipelineStatus {
 
 export interface IngestResponse {
   job_id: string;
+  status?: string;
   file_path: string;
   tenant_id: string;
   silo_id: string;

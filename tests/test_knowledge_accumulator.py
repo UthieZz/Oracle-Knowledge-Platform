@@ -616,3 +616,36 @@ def test_permission_change_before_create_is_enforced(tmp_path):
     retriever2 = KnowledgePackageRetriever(acc2.package)
     assert len(retriever2.retrieve(_request("secret"))) == 0
     assert acc2.package.metadata["permissions"][scoped]["recorded_from_event"] == "p-deny-early"
+
+
+def test_accumulator_rollback_deepcopies_permissions_on_persist_failure(tmp_path, monkeypatch):
+    """If _persist fails during permission_change, nested permissions dict must roll back."""
+    pkg_path = str(tmp_path / "living.json")
+    acc = KnowledgeAccumulator(package_path=pkg_path)
+    acc.process(SyncEvent(
+        event_id="c1",
+        source="folder",
+        kind="create",
+        payload={"object_id": "doc1", "text": "hello world"},
+        tenant_id="t",
+        silo_id="s",
+    ))
+
+    def boom():
+        raise OSError("disk full")
+
+    monkeypatch.setattr(acc, "_persist", boom)
+    try:
+        acc.process(SyncEvent(
+            event_id="p1",
+            source="folder",
+            kind="permission_change",
+            payload={"object_id": "doc1", "read": False},
+            tenant_id="t",
+            silo_id="s",
+        ))
+        raise AssertionError("expected OSError")
+    except OSError:
+        pass
+
+    assert acc.package.metadata["permissions"] == {}

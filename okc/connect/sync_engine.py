@@ -6,6 +6,7 @@ importer/compiler path. Never writes KnowledgePackage directly.
 """
 from __future__ import annotations
 
+from contextlib import closing
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -32,7 +33,7 @@ class SyncEngine:
         return conn
 
     def _init_db(self) -> None:
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS events (
@@ -63,16 +64,16 @@ class SyncEngine:
                 """
             )
             # Migrate existing tables that lack next_retry_at
-            with self._conn() as conn:
-                cols = [r[1] for r in conn.execute("PRAGMA table_info(events)").fetchall()]
-                if "next_retry_at" not in cols:
-                    conn.execute("ALTER TABLE events ADD COLUMN next_retry_at TEXT")
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(events)").fetchall()]
+            if "next_retry_at" not in cols:
+                conn.execute("ALTER TABLE events ADD COLUMN next_retry_at TEXT")
+            conn.commit()
 
     def enqueue(self, event: SyncEvent) -> bool:
         """Enqueue if not already present. Returns True if newly inserted."""
         payload_json = json.dumps(event.payload, default=str)
         now = datetime.now(timezone.utc).isoformat()
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             cur = conn.execute(
                 """
                 INSERT OR IGNORE INTO events
@@ -91,6 +92,7 @@ class SyncEngine:
                     now,
                 ),
             )
+            conn.commit()
             return cur.rowcount > 0
 
     def process_next(self, processor: Callable[[SyncEvent], Any]) -> Optional[str]:
@@ -101,14 +103,14 @@ class SyncEngine:
         After max_attempts the event is marked 'failed' and no longer retried.
         Cursor is advanced only on success.
         """
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             now_iso = datetime.now(timezone.utc).isoformat()
             row = conn.execute(
                 """
                 SELECT * FROM events
                 WHERE status = 'queued'
                   AND (next_retry_at IS NULL OR next_retry_at <= ?)
-                ORDER BY enqueued_at ASC
+                ORDER BY enqueued_at ASC, rowid ASC
                 LIMIT 1
                 """,
                 (now_iso,),
@@ -149,6 +151,7 @@ class SyncEngine:
                         """,
                         (event.source, event.tenant_id, event.silo_id, event.cursor, now),
                     )
+                conn.commit()
                 return event.event_id
             except Exception as exc:  # noqa: BLE001
                 attempts = row["attempts"] + 1
@@ -168,10 +171,11 @@ class SyncEngine:
                     """,
                     (attempts, str(exc)[:500], new_status, next_retry, event.event_id),
                 )
+                conn.commit()
                 return None  # leave queued (or failed) for retry/manual recovery
 
     def get_cursor(self, source: str, tenant_id: str, silo_id: str) -> Optional[str]:
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             row = conn.execute(
                 "SELECT cursor FROM cursors WHERE source = ? AND tenant_id = ? AND silo_id = ?",
                 (source, tenant_id, silo_id),
@@ -179,7 +183,7 @@ class SyncEngine:
             return row["cursor"] if row else None
 
     def health(self) -> Dict[str, Any]:
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             queued = conn.execute("SELECT COUNT(*) AS n FROM events WHERE status = 'queued'").fetchone()["n"]
             processed = conn.execute("SELECT COUNT(*) AS n FROM events WHERE status = 'processed'").fetchone()["n"]
             failed = conn.execute("SELECT COUNT(*) AS n FROM events WHERE status = 'failed'").fetchone()["n"]
@@ -200,7 +204,7 @@ class SyncEngine:
         last_processed = None
         ready = 0
         waiting = 0
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             row = conn.execute("SELECT MAX(processed_at) AS last FROM events WHERE status = 'processed'").fetchone()
             last_processed = row["last"] if row else None
             now_iso = datetime.now(timezone.utc).isoformat()
@@ -234,7 +238,7 @@ class SyncEngine:
         }
 
     def list_queued(self) -> List[str]:
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             rows = conn.execute(
                 "SELECT event_id FROM events WHERE status = 'queued' ORDER BY enqueued_at"
             ).fetchall()
@@ -242,7 +246,7 @@ class SyncEngine:
 
     def list_failed(self) -> List[str]:
         """Return event_ids currently in failed status (exhausted retries)."""
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             rows = conn.execute(
                 "SELECT event_id FROM events WHERE status = 'failed' ORDER BY enqueued_at"
             ).fetchall()
@@ -250,7 +254,7 @@ class SyncEngine:
 
     def list_failed_details(self) -> List[Dict[str, Any]]:
         """Return failed events with source, kind, tenant, silo, last_error and attempts for operator diagnostics."""
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             rows = conn.execute(
                 "SELECT event_id, source, kind, tenant_id, silo_id, last_error, attempts, enqueued_at FROM events WHERE status = 'failed' ORDER BY enqueued_at"
             ).fetchall()
@@ -274,7 +278,7 @@ class SyncEngine:
         Useful for operator diagnostics: shows last successful cursor per scope
         so operators can verify sync progress without inspecting the DB directly.
         """
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             rows = conn.execute(
                 "SELECT source, tenant_id, silo_id, cursor, updated_at FROM cursors ORDER BY source, tenant_id, silo_id"
             ).fetchall()
@@ -294,7 +298,7 @@ class SyncEngine:
         so it can be manually recovered. Returns True if the event was reset.
         Cursor is not advanced; reprocessing remains the caller's responsibility.
         """
-        with self._conn() as conn:
+        with closing(self._conn()) as conn:
             cur = conn.execute(
                 """
                 UPDATE events
@@ -303,4 +307,5 @@ class SyncEngine:
                 """,
                 (event_id,),
             )
+            conn.commit()
             return cur.rowcount > 0

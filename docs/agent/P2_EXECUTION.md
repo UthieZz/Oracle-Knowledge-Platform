@@ -1,6 +1,6 @@
 # P2 — Architecture Reconciliation & Full-Workflow Verification
 
-**Status:** ACCEPTED (2026-12-12, UthieZz) — local workflow, Studio read-path (KnowledgeStore + tenant_default/silo_default defaults), and route contracts verified. Deployed multi-tenant authorization remains out of scope.
+**Status:** READY FOR ACCEPTANCE — local workflow, Studio read-path (KnowledgeStore + tenant_default/silo_default defaults), and route contracts verified. Deployed multi-tenant authorization remains out of scope.
 **Implementation baseline inspected:** `main` at `e218296f` (2026-12-10 merge: okp2 scope fix + owner KnowledgeStore routing). OKP3 independent verification on `agent/okp3-verification-hardening` at merge `e7a9583e` (2026-12-09).
 **Authority:** This document defines the P2 work and its closure criteria. Current repository code and reproducible test output outrank historical notes or estimates.
 

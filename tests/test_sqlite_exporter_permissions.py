@@ -153,3 +153,41 @@ def test_sqlite_exporter_recreate_after_deny_and_delete_is_exported(tmp_path: Pa
     # Permission map should not contain a deny for the recreated object
     perms = acc.package.metadata.get("permissions") or {}
     assert not any(p.get("read") is False for p in perms.values())
+
+
+def test_sqlite_exporter_cross_tenant_identical_content_isolated(tmp_path: Path):
+    """P1: Identical content exported for two tenants must not overwrite each other."""
+    from okc.server.sqlite_reader import SQLiteKnowledgeReader
+
+    acc_a = KnowledgeAccumulator()
+    acc_a.process(SyncEvent(
+        event_id="ca1",
+        source="folder",
+        kind="create",
+        payload={"object_id": "shared.txt", "text": "Identical compliance policy text."},
+        tenant_id="tenant_a",
+        silo_id="silo_1",
+    ))
+
+    acc_b = KnowledgeAccumulator()
+    acc_b.process(SyncEvent(
+        event_id="cb1",
+        source="folder",
+        kind="create",
+        payload={"object_id": "shared.txt", "text": "Identical compliance policy text."},
+        tenant_id="tenant_b",
+        silo_id="silo_1",
+    ))
+
+    db = str(tmp_path / "shared.db")
+    exporter = SQLiteExporter(db_path=db)
+    exporter.export(acc_a.package, tenant_id="tenant_a", silo_id="silo_1")
+    exporter.export(acc_b.package, tenant_id="tenant_b", silo_id="silo_1")
+
+    reader = SQLiteKnowledgeReader(db)
+    objs_a = reader.list_knowledge_objects("tenant_a", "silo_1")
+    objs_b = reader.list_knowledge_objects("tenant_b", "silo_1")
+    assert len(objs_a) == 1
+    assert len(objs_b) == 1
+    assert objs_a[0]["provenance_complete"] is True
+    assert objs_b[0]["provenance_complete"] is True

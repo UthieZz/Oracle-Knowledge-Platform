@@ -162,7 +162,14 @@ def import_upload():
         silo_id=silo_id,
         created_at=_utc_now(),
     )
-    return jsonify({"job_id": job_id, "status": "idle", "message": "uploaded"})
+    return jsonify({
+        "job_id": job_id,
+        "status": "idle",
+        "file_path": str(dest),
+        "tenant_id": tenant_id,
+        "silo_id": silo_id,
+        "message": "uploaded",
+    })
 
 
 @app.post("/api/compile")

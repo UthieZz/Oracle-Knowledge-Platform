@@ -102,8 +102,8 @@ class SyncWorker:
 
     def _poll_and_drain(self) -> None:
         if not getattr(self.connector, "_authenticated", True):
-            # Best-effort; connectors may not expose the private flag
-            pass
+            if not self.connector.authenticate({}):
+                raise RuntimeError(f"connector {self.connector.name} authentication failed")
         events = self._next_events()
         for ev in events:
             self.engine.enqueue(ev)

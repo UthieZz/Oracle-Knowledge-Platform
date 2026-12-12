@@ -16,6 +16,7 @@ so subsequent operations remain robust if the living package was externally
 corrupted.
 """
 from __future__ import annotations
+import copy
 import os
 
 import tempfile
@@ -102,7 +103,7 @@ class KnowledgeAccumulator:
         # Snapshot for rollback if mutation or persist fails
         old_objects = list(self.package.objects)
         old_src = dict(self._src_to_obj)
-        old_meta = dict(self.package.metadata)
+        old_meta = copy.deepcopy(self.package.metadata)
 
         try:
             if event.kind in ("create", "update"):

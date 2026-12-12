@@ -1,5 +1,5 @@
 import os
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from src.studio.services.search_service import SearchService
 from src.validators.citation_verifier import verify_citations
 from dotenv import load_dotenv
@@ -18,8 +18,17 @@ class ChatService:
     Studio UI holds multi-provider selection; Python path stays Gemini-env for beta.
     """
 
-    def __init__(self, search_service: SearchService):
+    def __init__(
+        self,
+        search_service: SearchService,
+        car_orchestrator: Optional[Any] = None,
+        tenant_id: str = "tenant_default",
+        silo_id: str = "silo_default",
+    ):
         self.search_service = search_service
+        self.car_orchestrator = car_orchestrator
+        self.tenant_id = tenant_id
+        self.silo_id = silo_id
         self.api_key = os.environ.get("GEMINI_API_KEY")
         self.model_name = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
         self.genai_client = None
@@ -84,12 +93,138 @@ class ChatService:
                     "source_index": source_num,
                     "snippet": body[:180] + ("..." if len(body) > 180 else ""),
                     "type": result.get("type") or "knowledge",
+                    "content": bounded,
+                    "tenant_id": result.get("tenant_id") or self.tenant_id,
+                    "silo_id": result.get("silo_id") or self.silo_id,
                 }
             )
 
         return context_parts, citations
 
+    def chat_with_car(
+        self,
+        query: str,
+        orchestrator: Optional[Any] = None,
+        tenant_id: Optional[str] = None,
+        silo_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run grounded chat through CAR ContextOrchestrator + deterministic I-08 check."""
+        from okc.context.orchestrator import ContextOrchestrator
+        from okc.context.registry import ContextRegistry
+
+        trimmed = (query or "").strip()
+        if not trimmed:
+            return {
+                "answer": "Please enter a question about your compiled knowledge.",
+                "citations": [],
+                "query": query or "",
+            }
+
+        eff_tenant = tenant_id or self.tenant_id
+        eff_silo = silo_id or self.silo_id
+        search_results = self.search_service.search(trimmed) or []
+        context_parts, citations = self._build_context(search_results, limit=6)
+
+        if not context_parts:
+            return {
+                "answer": INSUFFICIENT_EVIDENCE,
+                "citations": [],
+                "query": trimmed,
+            }
+
+        if self.genai_client is None:
+            return {
+                "answer": (
+                    "Gemini client is not configured (missing API key or google-genai). "
+                    "Retrieval succeeded; install/configure Gemini to generate answers."
+                ),
+                "citations": citations,
+                "query": trimmed,
+                "hasError": True,
+            }
+
+        spans = [
+            {
+                "span_id": c["id"],
+                "object_id": c["id"],
+                "content": c.get("content") or c.get("snippet") or "",
+                "provenance": {
+                    "tenant_id": c.get("tenant_id") or eff_tenant,
+                    "silo_id": c.get("silo_id") or eff_silo,
+                },
+                "constraints": {},
+            }
+            for c in citations
+        ]
+
+        context_str = "\n\n---\n\n".join(context_parts)
+        system_instruction = (
+            "You are Oracle AI, the evidence-grounded reasoning layer of the "
+            "Oracle Knowledge Platform (OKP). Answer using ONLY the provided "
+            "EVIDENCE SOURCES from compiled knowledge. If the evidence does not "
+            "contain sufficient facts, state exactly: "
+            f'"{INSUFFICIENT_EVIDENCE}" '
+            "Cite sources with [Source N] matching the source numbers in context. "
+            "Do not fabricate, extrapolate, or invent facts."
+        )
+        prompt = (
+            f"EVIDENCE SOURCES FROM COMPILED KNOWLEDGE:\n{context_str}\n\n"
+            f"USER QUESTION:\n{trimmed}\n\nAnswer:"
+        )
+
+        def _call_llm(_qid: str, _active_spans: List[Dict[str, Any]]) -> str:
+            response = self.genai_client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config={
+                    "system_instruction": system_instruction,
+                    "temperature": 0.1,
+                },
+            )
+            return getattr(response, "text", None) or INSUFFICIENT_EVIDENCE
+
+        orch = orchestrator or self.car_orchestrator or ContextOrchestrator(ContextRegistry())
+        try:
+            _env, _affs, car_res = orch.process_query(
+                query_id=trimmed,
+                package_ref=f"{eff_tenant}:{eff_silo}",
+                envelope_id="env-chat",
+                evidence_spans=spans,
+                tenant_id=eff_tenant,
+                silo_id=eff_silo,
+                llm_fn=_call_llm,
+            )
+        except Exception as e:
+            return {
+                "answer": f"I encountered an error while processing your request: {str(e)}",
+                "citations": [],
+                "query": trimmed,
+                "hasError": True,
+            }
+
+        if not car_res.completion.answer_delivered:
+            return {
+                "answer": INSUFFICIENT_EVIDENCE,
+                "citations": [],
+                "query": trimmed,
+                "model": self.model_name,
+                "car_result": car_res.model_dump(),
+            }
+
+        ref_ids = set(car_res.evidence.supporting_refs)
+        verified_citations = [c for c in citations if c["id"] in ref_ids]
+        return {
+            "answer": car_res.answer.content,
+            "citations": verified_citations,
+            "query": trimmed,
+            "model": self.model_name,
+            "car_result": car_res.model_dump(),
+        }
+
     def chat(self, query: str) -> Dict[str, Any]:
+        if self.car_orchestrator is not None:
+            return self.chat_with_car(query, orchestrator=self.car_orchestrator)
+
         trimmed = (query or "").strip()
         if not trimmed:
             return {

@@ -4,7 +4,9 @@
  */
 
 const API_BASE =
-  (import.meta as any).env?.VITE_API_BASE_URL || "http://127.0.0.1:5000/api";
+  (import.meta as any).env?.VITE_OKP_API_URL ||
+  (import.meta as any).env?.VITE_API_BASE_URL ||
+  "http://127.0.0.1:5000/api";
 
 const TENANT =
   ((import.meta as any).env?.VITE_OKP_TENANT_ID as string | undefined) || "tenant_default";
@@ -27,6 +29,9 @@ export interface LocalKnowledgeObject {
   type?: string;
   tenant_id?: string;
   silo_id?: string;
+  source_file?: string;
+  conversation_id?: string;
+  provenance_complete?: boolean;
   created_at?: string;
 }
 

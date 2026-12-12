@@ -6,6 +6,7 @@ DB or tables do not exist yet (pilot-safe; no hard failure on first run).
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -68,6 +69,20 @@ class SQLiteKnowledgeReader:
             rows = cur.fetchall()
             results: List[Dict[str, Any]] = []
             for row in rows:
+                prov = {}
+                if row["raw_json"]:
+                    try:
+                        parsed = json.loads(row["raw_json"])
+                        if isinstance(parsed, dict) and isinstance(parsed.get("provenance"), dict):
+                            prov = parsed["provenance"]
+                    except (json.JSONDecodeError, TypeError, ValueError):
+                        prov = {}
+                provenance_complete = bool(
+                    (prov.get("source_platform") or row["source_platform"])
+                    and (prov.get("tenant_id") or row["tenant_id"])
+                    and (prov.get("silo_id") or row["silo_id"])
+                    and bool(prov.get("source_record_ids") or prov.get("source_file"))
+                )
                 results.append(
                     {
                         "id": row["object_id"],
@@ -77,6 +92,9 @@ class SQLiteKnowledgeReader:
                         "title": row["title"] or row["object_id"],
                         "content": row["content"] or "",
                         "source_platform": row["source_platform"] or "",
+                        "source_file": prov.get("source_file") or "",
+                        "conversation_id": prov.get("conversation_id") or "",
+                        "provenance_complete": provenance_complete,
                         "type": "knowledge_object",
                         "created_at": row["created_at"],
                         "raw_json": row["raw_json"],

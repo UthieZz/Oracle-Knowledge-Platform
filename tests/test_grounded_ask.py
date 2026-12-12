@@ -98,3 +98,21 @@ class TestGroundedAsk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_chat_with_car_filters_unentailed_claims(self):
+        """ChatService.chat_with_car enforces deterministic I-08 entailment via CAR."""
+        mock_client = MagicMock()
+        mock_response = MagicMock()
+        mock_response.text = (
+            "Grok files must never compile via GeminiImporter [Source 1]. "
+            "Secret bonus 42000 dollars [Source 1]."
+        )
+        mock_client.models.generate_content.return_value = mock_response
+        self.chat.genai_client = mock_client
+
+        result = self.chat.chat_with_car("Grok dispatcher GeminiImporter")
+        self.assertFalse(result.get("hasError"))
+        self.assertIn("Grok files must never compile via GeminiImporter", result["answer"])
+        self.assertNotIn("42000", result["answer"])
+        self.assertIn("car_result", result)
+        self.assertTrue(result["car_result"]["completion"]["answer_delivered"])

@@ -76,7 +76,11 @@ class LocalFolderConnector(Connector):
         Used by SyncWorker to prefer incremental_sync after interruption
         even when the engine cursor has not yet advanced.
         """
-        return bool(self._last_snapshot)
+        if self._last_snapshot:
+            return True
+        if self.snapshot_path and Path(self.snapshot_path).is_file():
+            return self._read_json(Path(self.snapshot_path)) is not None
+        return False
 
     def _persist_snapshot(self) -> None:
         if not self.snapshot_path:
@@ -230,10 +234,15 @@ class LocalFolderConnector(Connector):
         path = self._pending_path()
         if path is None or not path.is_file():
             return []
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            raise ValueError("corrupt pending snapshot journal")
-        return [self._event_from_dict(item) for item in (raw.get("events") or [])]
+        raw = self._read_json(path)
+        if raw is None or "snapshot" not in raw or "seq" not in raw:
+            self._quarantine_journal(path)
+            return []
+        try:
+            return [self._event_from_dict(item) for item in (raw.get("events") or [])]
+        except (KeyError, TypeError, ValueError):
+            self._quarantine_journal(path)
+            return []
 
     def _write_journal(self, events: List[SyncEvent]) -> None:
         path = self._pending_path()
@@ -393,6 +402,8 @@ class LocalFolderConnector(Connector):
             events = self._collect_initial(tenant_id, silo_id)
             if events:
                 self._write_journal(events)
+                self._seq = old_seq
+                self._last_snapshot = old_snapshot
             return events
         except Exception:
             self._seq = old_seq
@@ -410,6 +421,8 @@ class LocalFolderConnector(Connector):
             events = self._collect_incremental(tenant_id, silo_id)
             if events:
                 self._write_journal(events)
+                self._seq = old_seq
+                self._last_snapshot = old_snapshot
             return events
         except Exception:
             self._seq = old_seq

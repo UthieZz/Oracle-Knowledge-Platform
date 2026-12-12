@@ -47,6 +47,9 @@ export const KnowledgeStore = {
         type: o.type || "knowledge_object",
         content: o.content || "",
         source_platform: o.source_platform || "",
+        source_file: o.source_file,
+        conversation_id: o.conversation_id,
+        provenance_complete: o.provenance_complete ?? true,
         created_at: o.created_at,
       }));
     }

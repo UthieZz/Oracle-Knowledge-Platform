@@ -142,3 +142,93 @@ def test_gateway_respects_revocation_after_prior_retrieval():
     # Subsequent build excludes it
     package_after = ContextGateway(retriever).build(request)
     assert len(package_after.items) == 0
+
+
+def test_gateway_strict_policy_drops_incomplete_provenance():
+    """P1: ContextGateway(strict=True) drops objects lacking source_platform or source_record_ids."""
+    complete = make_object(tenant="acme", silo="finance")
+    incomplete = KnowledgeObject(
+        object_id="ko_incomplete",
+        title="Unattributed note",
+        content="Should be dropped by StrictContextPolicy.",
+        provenance=Provenance(
+            source_platform="",
+            source_file="",
+            source_record_ids=[],
+            tenant_id="acme",
+            silo_id="finance",
+        ),
+        evidence=[],
+    )
+    request = AgentContextRequest(
+        request_id="req_strict_policy",
+        tenant_id="acme",
+        silo_id="finance",
+        agent_id="agent_1",
+        task="policy",
+    )
+    pkg = ContextGateway(StubRetriever([complete, incomplete]), strict=True).build(request)
+    assert [item.object_id for item in pkg.items] == ["ko_1"]
+    assert pkg.provenance_complete is True
+
+
+def test_gateway_reason_wires_car_strict_zero_llm_when_denied():
+    """Strict ContextGateway.reason() makes zero LLM calls when evidence is denied."""
+    from okc.connect.interfaces import SyncEvent
+    from okc.connect.knowledge_accumulator import KnowledgeAccumulator
+    from okc.agent.retrievers import KnowledgePackageRetriever
+
+    acc = KnowledgeAccumulator()
+    acc.process(
+        SyncEvent(
+            event_id="c1",
+            source="folder",
+            kind="create",
+            payload={"object_id": "secret.txt", "text": "Transfer policy requires two approvals."},
+            tenant_id="acme",
+            silo_id="finance",
+        )
+    )
+    retriever = KnowledgePackageRetriever(acc.package, strict_permissions=True)
+    gateway = ContextGateway(retriever, strict=True)
+    request = AgentContextRequest(
+        request_id="req_car_1",
+        tenant_id="acme",
+        silo_id="finance",
+        agent_id="agent_1",
+        task="transfer policy",
+    )
+    calls = []
+
+    def fake_llm(q, spans):
+        calls.append((q, spans))
+        return "Transfer policy requires two approvals."
+
+    _pkg, _env, _affs, res = gateway.reason(request, llm_fn=fake_llm)
+    assert calls == []
+    assert res.completion.answer_delivered is False
+    assert res.completion.reason == "insufficient_evidence"
+
+
+def test_gateway_reason_verifies_entailed_answer():
+    """ContextGateway.reason() verifies LLM prose deterministically via I-08."""
+    gateway = ContextGateway(StubRetriever([make_object()]), strict=True)
+    request = AgentContextRequest(
+        request_id="req_car_2",
+        tenant_id="acme",
+        silo_id="finance",
+        agent_id="agent_1",
+        task="Explain the transfer policy.",
+    )
+
+    def fake_llm(_q, _spans):
+        return (
+            "International transfers require the applicable verification step [Source 1]. "
+            "Unverified claim with 999999 dollars [Source 1]."
+        )
+
+    _pkg, _env, _affs, res = gateway.reason(request, llm_fn=fake_llm)
+    assert res.completion.answer_delivered is True
+    assert len(res.answer.claims) == 1
+    assert res.answer.claims[0].evidence_refs == ["span_1"]
+    assert "999999" not in res.answer.content

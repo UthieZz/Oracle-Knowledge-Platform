@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 import json
 import logging
@@ -24,30 +25,85 @@ class SQLiteExporter:
 
     def _init_db(self) -> None:
         """Initializes relational tables for Knowledge Objects, provenance, and chunks."""
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS knowledge_objects (
-                    object_id TEXT PRIMARY KEY,
+                    object_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     silo_id TEXT NOT NULL,
                     source_platform TEXT NOT NULL,
                     title TEXT,
                     content TEXT,
                     raw_json TEXT,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (object_id, tenant_id, silo_id)
                 )
             """)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS evidence_spans (
-                    span_id TEXT PRIMARY KEY,
-                    object_id TEXT,
+                    span_id TEXT NOT NULL,
+                    object_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    silo_id TEXT NOT NULL,
                     message_id TEXT,
                     role TEXT,
                     content TEXT,
-                    FOREIGN KEY(object_id) REFERENCES knowledge_objects(object_id)
+                    PRIMARY KEY (span_id, tenant_id, silo_id),
+                    FOREIGN KEY(object_id, tenant_id, silo_id)
+                        REFERENCES knowledge_objects(object_id, tenant_id, silo_id)
                 )
             """)
+            # Migrate legacy single-column PK tables if present
+            ko_cols = [r[1] for r in cursor.execute("PRAGMA table_info(knowledge_objects)").fetchall()]
+            ko_pks = [r[1] for r in cursor.execute("PRAGMA table_info(knowledge_objects)").fetchall() if r[5] > 0]
+            if ko_cols and ko_pks == ["object_id"]:
+                cursor.execute("ALTER TABLE knowledge_objects RENAME TO _legacy_knowledge_objects")
+                cursor.execute("""
+                    CREATE TABLE knowledge_objects (
+                        object_id TEXT NOT NULL,
+                        tenant_id TEXT NOT NULL,
+                        silo_id TEXT NOT NULL,
+                        source_platform TEXT NOT NULL,
+                        title TEXT,
+                        content TEXT,
+                        raw_json TEXT,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (object_id, tenant_id, silo_id)
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO knowledge_objects (object_id, tenant_id, silo_id, source_platform, title, content, raw_json, created_at)
+                    SELECT object_id, tenant_id, silo_id, source_platform, title, content, raw_json, created_at
+                    FROM _legacy_knowledge_objects
+                """)
+                cursor.execute("DROP TABLE _legacy_knowledge_objects")
+
+            es_cols = [r[1] for r in cursor.execute("PRAGMA table_info(evidence_spans)").fetchall()]
+            if es_cols and "tenant_id" not in es_cols:
+                cursor.execute("ALTER TABLE evidence_spans RENAME TO _legacy_evidence_spans")
+                cursor.execute("""
+                    CREATE TABLE evidence_spans (
+                        span_id TEXT NOT NULL,
+                        object_id TEXT NOT NULL,
+                        tenant_id TEXT NOT NULL,
+                        silo_id TEXT NOT NULL,
+                        message_id TEXT,
+                        role TEXT,
+                        content TEXT,
+                        PRIMARY KEY (span_id, tenant_id, silo_id),
+                        FOREIGN KEY(object_id, tenant_id, silo_id)
+                            REFERENCES knowledge_objects(object_id, tenant_id, silo_id)
+                    )
+                """)
+                cursor.execute("""
+                    INSERT OR IGNORE INTO evidence_spans (span_id, object_id, tenant_id, silo_id, message_id, role, content)
+                    SELECT e.span_id, e.object_id, k.tenant_id, k.silo_id, e.message_id, e.role, e.content
+                    FROM _legacy_evidence_spans e
+                    JOIN knowledge_objects k ON k.object_id = e.object_id
+                """)
+                cursor.execute("DROP TABLE _legacy_evidence_spans")
+
             conn.commit()
 
     def export(
@@ -72,13 +128,18 @@ class SQLiteExporter:
             obj for obj in package.objects
             if not self._is_forbidden(obj, package, strict_permissions)
         ]
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             for obj in objects_to_export:
                 cursor.execute("""
-                    INSERT OR REPLACE INTO knowledge_objects 
+                    INSERT INTO knowledge_objects
                     (object_id, tenant_id, silo_id, source_platform, title, content, raw_json)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(object_id, tenant_id, silo_id) DO UPDATE SET
+                        source_platform = excluded.source_platform,
+                        title = excluded.title,
+                        content = excluded.content,
+                        raw_json = excluded.raw_json
                 """, (
                     obj.object_id,
                     tenant_id,
@@ -90,12 +151,19 @@ class SQLiteExporter:
                 ))
                 for span in obj.evidence:
                     cursor.execute("""
-                        INSERT OR REPLACE INTO evidence_spans
-                        (span_id, object_id, message_id, role, content)
-                        VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO evidence_spans
+                        (span_id, object_id, tenant_id, silo_id, message_id, role, content)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(span_id, tenant_id, silo_id) DO UPDATE SET
+                            object_id = excluded.object_id,
+                            message_id = excluded.message_id,
+                            role = excluded.role,
+                            content = excluded.content
                     """, (
                         span.span_id,
                         obj.object_id,
+                        tenant_id,
+                        silo_id,
                         span.message_id,
                         span.role,
                         span.content
@@ -117,7 +185,7 @@ class SQLiteExporter:
             if rid.startswith("src:")
         ]
         if not src_ids:
-            return False  # No source identity → no permission gate
+            return False  # No source identity -> no permission gate
         has_explicit = False
         for src_id in src_ids:
             perm = permissions.get(src_id)
