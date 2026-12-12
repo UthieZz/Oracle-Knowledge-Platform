@@ -1,3 +1,14 @@
+## 2026-12-09 — OKP3 DELTA_AUDIT: main e218296f integrated; Studio visibility independently verified
+
+- **Run Action:** DELTA_AUDIT + docs reconciliation after origin/main advanced (Studio KnowledgeStore routing + owner verification).
+- **Merge:** `agent/okp3-verification-hardening` fast-forwarded via merge commit `e7a9583e` from prior tip `efd930a5`.
+- **Verified Facts:** Branch `agent/okp3-verification-hardening` @ merge including main `e218296f`. Expanded suite:
+  `PYTHONPATH=. python -m pytest tests/test_p2_e2e_workflow.py tests/test_p2_studio_read_routes.py tests/test_p2_studio_api_contract.py tests/test_p2_studio_client_defaults.py tests/test_importer_failure_modes.py tests/test_knowledge_package_integrity.py tests/test_compiler_determinism.py tests/test_evidence_span_preservation.py tests/test_sqlite_export_query_integrity.py tests/test_cross_platform_entrypoint.py -q`
+  → **60 passed, 0 failed** in 9.63s.
+- **Findings:** Prior Studio KO empty-view defect closed. Code path uses KnowledgeStore → LocalApiStore with tenant_default/silo_default hard defaults; owner live UI evidence in OWNER_VERIFICATION_2026-12-10.md. P2_EXECUTION.md was stale (still BLOCKED); reconciled to READY FOR ACCEPTANCE / Studio visibility VERIFIED (local pilot). No production code change in this OKP3 step.
+- **Out of scope (unchanged):** Deployed multi-tenant auth; client-supplied scope overrides as local-pilot limitation.
+- **Next Target:** Rotate Phase B only if new production code lands on main; otherwise await owner acceptance of P2.
+
 <<<<<<< HEAD
 ## 2026-12-09 — Agent context and multi-agent coordination documentation sync
 
@@ -80,16 +91,25 @@
 - **Environment & Regression:** Verified local Windows setup (Python 3.15.2 .venv, Node.js LTS, Vite build studio/dist/). Offline Python suite: 278 passed, 0 failed (--ignore=tests/test_grounded_ask.py, which requires GEMINI_API_KEY).
 - **Server Fix (7f20c980):** Guarded Unix-only \resource import and /api/health memory_rss_mb fallback in okc/server/app.py so local server and status tests run on Windows (7 passed).
 - **Live End-to-End Finding (Studio Read-Path Visibility):**
-  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under \tenant_id='tenant_default', silo_id='silo_default' (verified row \text_fcf12387d91a2e5a).
+  - POST /api/import/upload and POST /api/compile return HTTP 200 and persist compiled KnowledgeObject rows into okp_local.db under tenant_id='tenant_default', silo_id='silo_default' (verified row text_fcf12387d91a2e5a).
   - **Open Defect:** Opening Knowledge Objects in Oracle Studio (http://localhost:3000/) returns empty results even when studio/.env.local sets VITE_OKP_DATA_MODE=local, VITE_OKP_TENANT_ID=tenant_default, and VITE_OKP_SILO_ID=silo_default.
   - **Next Action for Autonomous Agent:** Inspect studio/src/services/localApiStore.ts, studio/src/services/knowledgeStore.ts, studio/src/components/AuthGate.tsx, and KnowledgeObjectsBrowser to align the frontend read-path query parameters / data-mode routing with okc/server/app.py (\tenant_default / silo_default), and add a regression test verifying Studio's read client retrieves objects compiled by /api/compile.
 
 ## 2026-12-10 — [OWNER / HUMAN: UthieZz] Studio KnowledgeStore Wiring & Live Browser Verification
 - **Attribution:** Human Project Owner (UthieZz) — manual engineering & verification session on Windows (DESKTOP-4S2SLG4).
 - **Commits:**
-  -  2cde6af: Routed studio/src/App.tsx, KnowledgeObjectsBrowser.tsx, SearchPage.tsx, ChatService.ts, and SettingsModal.tsx from FirestoreService to KnowledgeStore (VITE_OKP_DATA_MODE=local).
-  - Merged okp2/fix-studio-read-path-scope (3a2c84d5, 24/24 targeted tests passed) +  2cde6af into main.
+  - 2cde6af: Routed studio/src/App.tsx, KnowledgeObjectsBrowser.tsx, SearchPage.tsx, ChatService.ts, and SettingsModal.tsx from FirestoreService to KnowledgeStore (VITE_OKP_DATA_MODE=local).
+  - Merged okp2/fix-studio-read-path-scope (3a2c84d5, 24/24 targeted tests passed) + 2cde6af into main.
 - **Verification Evidence:**
   - Full documentation record saved at docs/agent/OWNER_VERIFICATION_2026-12-10.md.
   - Live UI verified at http://localhost:3000 (Knowledge Objects renders OKP Autonomous-Agent Audit — 6 December 2026 (Run 5) and Oracle Knowledge Platform — Autonomous Agent Audit from okp_local.db under 	enant_default/silo_default).
 - **Next Gate:** Ready for OKP3 independent verification on main.
+
+## 2026-12-12 — [OWNER / HUMAN: UthieZz] P2 Acceptance, OKP3 Hardening Merge & CAR Audit Gates 1-3
+- **Attribution:** Human Project Owner (UthieZz) — local Windows verification (DESKTOP-4S2SLG4).
+- **Changes:**
+  - Accepted P2 and integrated agent/okp3-verification-hardening (4f8f459d, including 7686f1be offline chat and [Source N] filtering) into main.
+  - Implemented CAR Audit Gates 1-3 (package_adapter.py, compatibility.py, answer.py, orchestrator.py, test_context_aware_reasoning.py): tenant/silo boundary + /tmp/ provenance sanitization, deterministic I-08 entailment verification, SUPERSEDES/timestamp supersession, zero-LLM fail-closed gate, and 8 adversarial/boundary tests.
+  - Fixed Windows .as_posix() path normalization in okc/connect/local_folder_connector.py (subdir/note.md).
+- **Verification Evidence:** python -m pytest -q on Windows .venv -> **336 passed, 0 failed** (29.28s).
+- **Next Gate:** Reconcile handoff/p1-local-reference (oracle-knowledge-platform-p1-fixed.zip) before wiring ContextOrchestrator into ContextGateway and ChatService.

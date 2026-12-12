@@ -119,7 +119,7 @@ class LocalFolderConnector(Connector):
                 continue
             if not text.strip():
                 continue
-            rel = str(p.relative_to(self.root))
+            rel = p.relative_to(self.root).as_posix()
             content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
             mtime = p.stat().st_mtime
             snapshot[rel] = {"text": text, "hash": content_hash, "mtime": mtime, "abs": str(p)}

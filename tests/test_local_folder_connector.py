@@ -1135,3 +1135,73 @@ def test_concurrent_source_mutation_during_quarantine_recovery_converges(tmp_pat
     health = eng2.health()
     assert health["queued"] == 0
     assert health["failed"] == 0
+
+
+def test_local_folder_empty_directory_produces_no_events(tmp_path):
+    """Empty watched directory must yield an empty initial sync."""
+    root = tmp_path / "empty"
+    root.mkdir()
+    conn = LocalFolderConnector(str(root))
+    assert conn.authenticate({})
+    events = conn.initial_sync("t", "s")
+    assert events == []
+    assert conn._last_snapshot == {}
+
+
+def test_local_folder_skips_non_utf8_and_empty_and_non_text_files(tmp_path):
+    """Non-UTF-8, whitespace-only, and non-.txt/.md files are silently skipped."""
+    root = tmp_path / "mixed"
+    root.mkdir()
+
+    # Valid UTF-8 text
+    (root / "valid.txt").write_text("This is valid content.", encoding="utf-8")
+
+    # Empty and whitespace-only
+    (root / "empty.txt").write_text("", encoding="utf-8")
+    (root / "whitespace.md").write_text("   \n\t  ", encoding="utf-8")
+
+    # Non-UTF-8 bytes
+    (root / "binary.txt").write_bytes(b"\xff\xfe\x00\x00invalid utf-8")
+
+    # Non-text extensions
+    (root / "image.png").write_bytes(b"fake png")
+    (root / "data.json").write_text('{"key": "value"}', encoding="utf-8")
+
+    # Nested non-text
+    (root / "subdir").mkdir()
+    (root / "subdir" / "note.md").write_text("Nested valid.", encoding="utf-8")
+    (root / "subdir" / "skip.bin").write_bytes(b"\x00\x01")
+
+    conn = LocalFolderConnector(str(root))
+    assert conn.authenticate({})
+    events = conn.initial_sync("t", "s")
+
+    object_ids = {e.payload["object_id"] for e in events}
+    assert object_ids == {"valid.txt", "subdir/note.md"}
+    assert len(events) == 2
+
+    # Confirm skipped files are absent from snapshot
+    snap_keys = set(conn._last_snapshot.keys())
+    assert snap_keys == {"valid.txt", "subdir/note.md"}
+
+
+def test_local_folder_incremental_ignores_new_invalid_files(tmp_path):
+    """New non-UTF-8 or empty files appearing later are ignored on incremental sync."""
+    root = tmp_path / "watched"
+    root.mkdir()
+    (root / "good.txt").write_text("Initial good.", encoding="utf-8")
+
+    snap = str(tmp_path / "snap.json")
+    conn = LocalFolderConnector(str(root), snapshot_path=snap)
+    assert conn.authenticate({})
+    initial = conn.initial_sync("t", "s")
+    assert len(initial) == 1
+
+    # Add invalid files after initial
+    (root / "bad.bin").write_bytes(b"\xff\xfe")
+    (root / "blank.txt").write_text("\n\n", encoding="utf-8")
+    (root / "other.dat").write_text("not text", encoding="utf-8")
+
+    updates = conn.incremental_sync("0", "t", "s")
+    assert updates == []
+    assert set(conn._last_snapshot.keys()) == {"good.txt"}

@@ -936,3 +936,344 @@ class TestPackageAdapterPermissions:
 
 
 
+
+
+class TestCARAuditGates:
+    """Adversarial & boundary tests locking CAR Implementation Audit Gates 1-3."""
+
+    def test_gate1_tenant_silo_isolation_before_snapshot_freezing(self):
+        from okc.context.orchestrator import ContextOrchestrator
+        from okc.context.registry import ContextRegistry
+        from okc.context.snapshot_store import EvidenceSnapshotStore
+        from okc.models.knowledge_package import (
+            EvidenceSpan,
+            KnowledgeObject,
+            KnowledgePackage,
+            Provenance,
+        )
+
+        obj_t1 = KnowledgeObject(
+            object_id="obj-t1",
+            title="T1 Doc",
+            provenance=Provenance(
+                source_platform="local",
+                source_file="notes/t1.txt",
+                source_record_ids=["src:folder|t1|s1|notes/t1.txt"],
+                tenant_id="t1",
+                silo_id="s1",
+            ),
+            content="Tenant 1 policy requires two approvals.",
+            evidence=[
+                EvidenceSpan(
+                    span_id="span-t1",
+                    message_id="m1",
+                    role="document",
+                    timestamp="2026-12-01T00:00:00Z",
+                    content="Tenant 1 policy requires two approvals.",
+                )
+            ],
+        )
+        obj_t2 = KnowledgeObject(
+            object_id="obj-t2",
+            title="T2 Secret",
+            provenance=Provenance(
+                source_platform="local",
+                source_file="notes/t2.txt",
+                source_record_ids=["src:folder|t2|s2|notes/t2.txt"],
+                tenant_id="t2",
+                silo_id="s2",
+            ),
+            content="Tenant 2 secret key is 9999.",
+            evidence=[
+                EvidenceSpan(
+                    span_id="span-t2",
+                    message_id="m2",
+                    role="document",
+                    timestamp="2026-12-01T00:00:00Z",
+                    content="Tenant 2 secret key is 9999.",
+                )
+            ],
+        )
+        pkg = KnowledgePackage(package_id="pkg-multi", objects=[obj_t1, obj_t2])
+        store = EvidenceSnapshotStore()
+        orch = ContextOrchestrator(ContextRegistry(), snapshot_store=store)
+
+        env, _affs, _res = orch.process_query(
+            query_id="q-iso",
+            package_ref="pkg-multi",
+            envelope_id="env-iso",
+            package=pkg,
+            tenant_id="t1",
+            silo_id="s1",
+        )
+        assert env.evidence_set_ref is not None
+        snap = store.get(env.evidence_set_ref)
+        assert snap is not None
+        assert snap.evidence_refs == ("span-t1",)
+        assert "span-t2" not in snap.evidence_refs
+
+    def test_gate1_temp_path_provenance_sanitized(self):
+        from okc.context.package_adapter import extract_evidence_spans
+        from okc.models.knowledge_package import (
+            EvidenceSpan,
+            KnowledgeObject,
+            KnowledgePackage,
+            Provenance,
+        )
+
+        obj = KnowledgeObject(
+            object_id="notes/guide.md",
+            title="Guide",
+            provenance=Provenance(
+                source_platform="local",
+                source_file="/tmp/okp_acc_12345/guide.md",
+                source_record_ids=["src:folder|t1|s1|notes/guide.md"],
+                tenant_id="t1",
+                silo_id="s1",
+            ),
+            content="Guide content.",
+            evidence=[
+                EvidenceSpan(
+                    span_id="span-guide",
+                    message_id="m1",
+                    role="document",
+                    timestamp="2026-12-01T00:00:00Z",
+                    content="Guide content.",
+                )
+            ],
+        )
+        pkg = KnowledgePackage(package_id="pkg-tmp", objects=[obj])
+        spans = extract_evidence_spans(pkg, tenant_id="t1", silo_id="s1")
+        assert len(spans) == 1
+        src_file = spans[0]["provenance"]["source_file"]
+        assert not src_file.startswith("/tmp/")
+        assert src_file == "notes/guide.md"
+
+    def test_gate2_i08_post_generation_rejects_unentailed_claim_with_fake_source_marker(self):
+        registry = ContextRegistry()
+        stage = AnswerStage(registry)
+        env = QueryContextEnvelope(
+            envelope_id="env-i08",
+            revision=1,
+            query_id="q-i08",
+            package_ref="pkg",
+        )
+        spans = [
+            {
+                "span_id": "span-1",
+                "content": "The pilot server binds to port 5000 on localhost.",
+            }
+        ]
+        # LLM fabricates a second sentence and attaches [Source 1] syntax to both
+        generated = (
+            "The pilot server binds to port 5000 on localhost [Source 1]. "
+            "Production clusters require 16 GPU nodes in Johannesburg [Source 1]."
+        )
+        result = stage.verify_and_produce(env, [], generated, spans)
+        assert result.completion.answer_delivered is True
+        assert len(result.answer.claims) == 1
+        assert result.answer.claims[0].support_status == "supported"
+        assert result.answer.claims[0].evidence_refs == ["span-1"]
+        assert "5000" in result.answer.content
+        assert "Johannesburg" not in result.answer.content
+        assert any("Rejected 1 unentailed claim" in q for q in result.answer.qualifications)
+
+    def test_gate2_i08_all_unentailed_claims_fail_closed(self):
+        registry = ContextRegistry()
+        stage = AnswerStage(registry)
+        env = QueryContextEnvelope(
+            envelope_id="env-i08-fail",
+            revision=1,
+            query_id="q-i08-fail",
+            package_ref="pkg",
+        )
+        spans = [{"span_id": "span-1", "content": "Local SQLite database stores compiled objects."}]
+        generated = "Quantum encryption keys rotate every 99 seconds [Source 1]."
+        result = stage.verify_and_produce(env, [], generated, spans)
+        assert result.completion.answer_delivered is False
+        assert result.completion.reason == "insufficient_evidence"
+        assert result.answer.claims == []
+
+    def test_gate3_adversarial_context_drift_parent_revision_lineage(self):
+        from okc.context.orchestrator import ContextOrchestrator
+        from okc.context.snapshot_store import EvidenceSnapshotStore
+
+        registry = ContextRegistry()
+        registry.register(_dim())
+        store = EvidenceSnapshotStore()
+        orch = ContextOrchestrator(registry, snapshot_store=store)
+
+        env1, _affs1, _ = orch.process_query(
+            query_id="q-drift",
+            package_ref="pkg",
+            envelope_id="env-drift",
+            initial_parameters={
+                "historical_period": QueryParameter(
+                    dimension_id="historical_period",
+                    status=ParameterStatus.MISSING,
+                )
+            },
+            evidence_spans=[
+                {"span_id": "s1", "constraints": {"historical_period": "modern"}},
+            ],
+        )
+        assert env1.revision == 1
+        assert env1.parent_revision is None
+
+        env2 = orch.apply_expansion(env1, "historical_period", "ancient")
+        assert env2.revision == 2
+        assert env2.parent_revision == 1
+
+        env3 = orch.confirm_parameter(env2, "historical_period", "modern")
+        assert env3.revision == 3
+        assert env3.parent_revision == 2
+        assert env3.parameters["historical_period"].status == ParameterStatus.RESOLVED
+
+        # Stale revision affordance must be rejected
+        stale_aff = ExpansionAffordance(
+            affordance_id="aff-stale",
+            dimension_id="historical_period",
+            target_value="modern",
+            availability=AffordanceAvailability.RETRIEVABLE,
+            effect="add_evidence",
+            source_envelope_id=env1.envelope_id,
+            source_revision=env1.revision,
+        )
+        with pytest.raises(ValueError, match="does not match envelope revision"):
+            orch.retrieve_for_affordance(
+                env3,
+                stale_aff,
+                extra_spans=[{"span_id": "s2", "constraints": {"historical_period": "modern"}}],
+            )
+
+    def test_gate3_adversarial_contradictory_evidence_retains_conflicting_ids(self):
+        from okc.context.orchestrator import ContextOrchestrator
+
+        registry = ContextRegistry()
+        registry.register(_dim(sensitivity=Sensitivity.HIGH))
+        orch = ContextOrchestrator(registry)
+
+        spans = [
+            {"span_id": "sp-a1", "content": "Ancient treaty.", "constraints": {"historical_period": "ancient"}},
+            {"span_id": "sp-a2", "content": "Ancient charter.", "constraints": {"historical_period": "ancient"}},
+            {"span_id": "sp-a3", "content": "Ancient edict.", "constraints": {"historical_period": "ancient"}},
+            {"span_id": "sp-m1", "content": "Modern statute.", "constraints": {"historical_period": "modern"}},
+        ]
+        _env, affs, result = orch.process_query(
+            query_id="q-conflict",
+            package_ref="pkg",
+            envelope_id="env-conflict",
+            initial_parameters={
+                "historical_period": QueryParameter(
+                    dimension_id="historical_period",
+                    status=ParameterStatus.MISSING,
+                )
+            },
+            evidence_spans=spans,
+        )
+        assert {a.target_value for a in affs} == {"ancient", "modern"}
+        assert "historical_period" in result.context.conflicted_dimensions
+        assert set(result.evidence.conflicting_refs) == {"sp-a1", "sp-a2", "sp-a3", "sp-m1"}
+        assert result.completion.contextually_complete is False
+        conflicted_claims = [c for c in result.answer.claims if c.support_status == "conflicted"]
+        assert len(conflicted_claims) == 1
+        assert set(conflicted_claims[0].evidence_refs) == {"sp-a1", "sp-a2", "sp-a3", "sp-m1"}
+
+    def test_gate3_adversarial_temporal_supersession_edges_and_timestamps(self):
+        registry = ContextRegistry()
+        engine = EvidenceCompatibilityEngine(registry)
+
+        spans = [
+            {
+                "span_id": "sp-old-edge",
+                "object_id": "policy-v1",
+                "content": "Retention is 30 days.",
+                "constraints": {"retention": "30d"},
+            },
+            {
+                "span_id": "sp-new-edge",
+                "object_id": "policy-v2",
+                "content": "Retention is 90 days.",
+                "constraints": {"retention": "90d"},
+            },
+            {
+                "span_id": "sp-old-ts",
+                "content": "Endpoint v1.",
+                "timestamp": "2026-01-01T00:00:00Z",
+                "supersession_key": "api_endpoint",
+                "constraints": {"endpoint": "v1"},
+            },
+            {
+                "span_id": "sp-new-ts",
+                "content": "Endpoint v2.",
+                "timestamp": "2026-06-01T00:00:00Z",
+                "supersession_key": "api_endpoint",
+                "constraints": {"endpoint": "v2"},
+            },
+        ]
+        relationships = [{"type": "SUPERSEDES", "source": "policy-v2", "target": "policy-v1"}]
+
+        active, superseded = engine.resolve_temporal_supersession(spans, relationships=relationships)
+        assert {s["span_id"] for s in active} == {"sp-new-edge", "sp-new-ts"}
+        assert {s["span_id"] for s in superseded} == {"sp-old-edge", "sp-old-ts"}
+        # Only active spans remain, so no false conflict is raised
+        assert engine.detect_simple_conflicts(active) == []
+
+    def test_gate3_adversarial_insufficient_and_revoked_evidence_zero_llm_calls(self):
+        from okc.connect.interfaces import SyncEvent
+        from okc.connect.knowledge_accumulator import KnowledgeAccumulator
+        from okc.context.orchestrator import ContextOrchestrator
+
+        calls = []
+
+        def fake_llm(query_id: str, spans):
+            calls.append((query_id, spans))
+            return "Fabricated answer [Source 1]."
+
+        registry = ContextRegistry()
+        orch = ContextOrchestrator(registry)
+
+        # Case A: Empty evidence
+        _e1, _a1, res_empty = orch.process_query(
+            query_id="q-empty",
+            package_ref="pkg",
+            envelope_id="env-empty",
+            evidence_spans=[],
+            llm_fn=fake_llm,
+        )
+        assert calls == []
+        assert res_empty.completion.answer_delivered is False
+        assert res_empty.completion.reason == "insufficient_evidence"
+
+        # Case B: Revoked evidence (read=False)
+        acc = KnowledgeAccumulator()
+        acc.process(SyncEvent(
+            event_id="c1",
+            source="folder",
+            kind="create",
+            payload={"object_id": "secret.txt", "text": "Confidential payload."},
+            tenant_id="t1",
+            silo_id="s1",
+        ))
+        acc.process(SyncEvent(
+            event_id="p1",
+            source="folder",
+            kind="permission_change",
+            payload={"object_id": "secret.txt", "read": False},
+            tenant_id="t1",
+            silo_id="s1",
+        ))
+
+        _e2, _a2, res_revoked = orch.process_query(
+            query_id="q-revoked",
+            package_ref="pkg",
+            envelope_id="env-revoked",
+            package=acc.package,
+            tenant_id="t1",
+            silo_id="s1",
+            strict_permissions=True,
+            llm_fn=fake_llm,
+        )
+        assert calls == []
+        assert res_revoked.completion.answer_delivered is False
+        assert res_revoked.completion.reason == "insufficient_evidence"

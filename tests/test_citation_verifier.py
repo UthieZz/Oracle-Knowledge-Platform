@@ -27,6 +27,18 @@ class TestCitationVerifier(unittest.TestCase):
         self.assertEqual(result["citations"], [])
         self.assertTrue(result["sufficient"])
 
+    def test_answer_without_source_markers_drops_all_citations(self):
+        """Formatted citations alone are not proof of support when markers are absent."""
+        answer = "I do not have sufficient evidence in the compiled knowledge to answer this question."
+        citations = [
+            {"id": "a", "source_index": 1, "title": "A"},
+            {"id": "b", "source_index": 2, "title": "B"},
+        ]
+        result = verify_citations(answer, citations)
+        self.assertEqual(result["citations"], [])
+        self.assertEqual(len(result["unverified"]), 2)
+        self.assertFalse(result["sufficient"])
+
 
 if __name__ == "__main__":
     unittest.main()

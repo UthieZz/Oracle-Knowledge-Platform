@@ -7,7 +7,8 @@ Orchestrator contains no domain business logic.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
@@ -28,9 +29,113 @@ class EvidenceSpanConstraint(BaseModel):
     constraints: Dict[str, Any] = Field(default_factory=dict)
 
 
+def _parse_iso_timestamp(raw: Any) -> Optional[datetime]:
+    """Parse an ISO-8601 timestamp string into a timezone-aware UTC datetime."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
 class EvidenceCompatibilityEngine:
     def __init__(self, registry: ContextRegistry) -> None:
         self.registry = registry
+
+    def resolve_temporal_supersession(
+        self,
+        evidence_spans: List[Dict[str, Any]],
+        relationships: Optional[List[Dict[str, Any]]] = None,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Partition evidence spans into (active_spans, superseded_spans).
+
+        Supports two explicit supersession mechanisms without silently dropping
+        ordinary conflicting evidence:
+        1. Explicit SUPERSEDES edges (from relationships arg, per-span
+           'relationships', or span 'constraints["supersedes"]' / 'supersedes').
+           An edge {type: "SUPERSEDES", source: new_id, target: old_id}
+           supersedes spans matching old_id whenever new_id is present.
+        2. Explicit timestamp supersession on spans sharing a 'supersession_key'
+           (or constraint 'supersession_key'): the latest valid ISO-8601
+           timestamp supersedes earlier timestamps for the same key.
+        """
+        if not evidence_spans:
+            return [], []
+
+        present_ids: set[str] = set()
+        for span in evidence_spans:
+            if span.get("span_id"):
+                present_ids.add(str(span["span_id"]))
+            if span.get("object_id"):
+                present_ids.add(str(span["object_id"]))
+
+        superseded_ids: set[str] = set()
+
+        # 1. Collect SUPERSEDES edges
+        all_edges: List[Dict[str, Any]] = list(relationships or [])
+        for span in evidence_spans:
+            span_rels = span.get("relationships") or []
+            if isinstance(span_rels, list):
+                all_edges.extend(r for r in span_rels if isinstance(r, dict))
+            # Direct supersedes field on span or constraints
+            direct = span.get("supersedes") or (span.get("constraints") or {}).get("supersedes")
+            if direct:
+                targets = direct if isinstance(direct, list) else [direct]
+                src_id = span.get("span_id") or span.get("object_id")
+                for tgt in targets:
+                    if src_id and tgt:
+                        all_edges.append({"type": "SUPERSEDES", "source": src_id, "target": tgt})
+
+        for edge in all_edges:
+            edge_type = str(edge.get("type") or edge.get("relation") or "").upper()
+            if edge_type != "SUPERSEDES":
+                continue
+            src = edge.get("source") or edge.get("source_id") or edge.get("from")
+            tgt = edge.get("target") or edge.get("target_id") or edge.get("to")
+            if src and tgt and str(src) in present_ids and str(tgt) != str(src):
+                superseded_ids.add(str(tgt))
+
+        # 2. Timestamp-based supersession within explicit supersession_key groups
+        keyed_groups: Dict[str, List[Tuple[datetime, str]]] = {}
+        for idx, span in enumerate(evidence_spans):
+            sid = str(span.get("span_id") or span.get("object_id") or f"idx-{idx}")
+            if sid in superseded_ids or (span.get("object_id") and str(span["object_id"]) in superseded_ids):
+                continue
+            constraints = span.get("constraints") or {}
+            skey = span.get("supersession_key") or constraints.get("supersession_key")
+            if not skey:
+                continue
+            ts = _parse_iso_timestamp(
+                span.get("timestamp")
+                or (span.get("provenance") or {}).get("timestamp")
+                or constraints.get("timestamp")
+            )
+            if ts is not None:
+                keyed_groups.setdefault(str(skey), []).append((ts, sid))
+
+        for _skey, entries in keyed_groups.items():
+            if len(entries) < 2:
+                continue
+            max_ts = max(ts for ts, _ in entries)
+            for ts, sid in entries:
+                if ts < max_ts:
+                    superseded_ids.add(sid)
+
+        active: List[Dict[str, Any]] = []
+        superseded: List[Dict[str, Any]] = []
+        for idx, span in enumerate(evidence_spans):
+            sid = str(span.get("span_id") or "")
+            oid = str(span.get("object_id") or "")
+            fallback_id = f"idx-{idx}"
+            if (sid and sid in superseded_ids) or (oid and oid in superseded_ids) or (fallback_id in superseded_ids):
+                superseded.append(span)
+            else:
+                active.append(span)
+        return active, superseded
 
     def classify(
         self,
@@ -218,4 +323,3 @@ class EvidenceCompatibilityEngine:
                     "preserved_values": vals,
                 }
         return resolutions
-

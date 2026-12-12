@@ -13,7 +13,7 @@ def run_compiler():
     print("Running legacy compiler...")
     env = os.environ.copy()
     env["PYTHONPATH"] = os.getcwd()
-    subprocess.run(["python3", "scripts/compile_data.py"], env=env)
+    subprocess.run([sys.executable, "scripts/compile_data.py"], env=env)
 
 def run_studio():
     studio_dir = os.path.join(os.getcwd(), "studio")

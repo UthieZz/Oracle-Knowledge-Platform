@@ -75,6 +75,26 @@ class TestGroundedAsk(unittest.TestCase):
         self.assertIn("Please enter", result["answer"])
         self.assertEqual(result["citations"], [])
 
+    def test_live_path_filters_unreferenced_citations(self):
+        """Model answers must only surface citations actually referenced via [Source N]."""
+        mock_client = MagicMock()
+        mock_response = MagicMock()
+        # Answer references only Source 1; other retrieved sources must be dropped.
+        mock_response.text = (
+            "Grok files must never compile via GeminiImporter [Source 1]."
+        )
+        mock_client.models.generate_content.return_value = mock_response
+        self.chat.genai_client = mock_client
+
+        result = self.chat.chat("Grok dispatcher GeminiImporter")
+        self.assertFalse(result.get("hasError"))
+        self.assertIn("[Source 1]", result["answer"])
+        self.assertTrue(len(result["citations"]) >= 1)
+        for cite in result["citations"]:
+            self.assertEqual(cite.get("source_index"), 1)
+        # Verify the model was invoked (live path).
+        mock_client.models.generate_content.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

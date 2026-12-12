@@ -1,6 +1,7 @@
 import os
 from typing import List, Dict, Any
 from src.studio.services.search_service import SearchService
+from src.validators.citation_verifier import verify_citations
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -30,10 +31,12 @@ class ChatService:
 
             if not self.api_key:
                 print("Warning: GEMINI_API_KEY not found in environment. Chat may fail.")
-            self.genai_client = genai.Client(api_key=self.api_key)
-            print(
-                f"ChatService initialized with Gemini Developer API (Model: {self.model_name})"
-            )
+                self.genai_client = None
+            else:
+                self.genai_client = genai.Client(api_key=self.api_key)
+                print(
+                    f"ChatService initialized with Gemini Developer API (Model: {self.model_name})"
+                )
         except ImportError:
             print(
                 "Warning: google-genai not installed. Live chat will fail; retrieval tests still run."
@@ -143,9 +146,12 @@ class ChatService:
                 },
             )
             answer = getattr(response, "text", None) or INSUFFICIENT_EVIDENCE
+            # Only surface citations actually referenced via [Source N] markers.
+            # Retrieved-but-unreferenced evidence is not treated as support.
+            verified = verify_citations(answer, citations)
             return {
                 "answer": answer,
-                "citations": citations,
+                "citations": verified["citations"],
                 "query": trimmed,
                 "model": self.model_name,
             }

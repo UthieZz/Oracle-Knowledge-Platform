@@ -16,6 +16,10 @@ from okc.models.knowledge_package import (
 )
 
 
+class JsonImportError(ValueError):
+    """JSON conversation export could not be imported."""
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -47,11 +51,18 @@ class JsonToV2Importer:
         silo_id: str,
         source_platform: Optional[str] = None,
     ) -> KnowledgePackage:
+        if not tenant_id or not silo_id:
+            raise JsonImportError("tenant_id and silo_id are required.")
         if not os.path.isfile(source_filepath):
             raise FileNotFoundError(f"Source not found: {source_filepath}")
 
-        with open(source_filepath, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
+        try:
+            with open(source_filepath, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except json.JSONDecodeError as exc:
+            raise JsonImportError(f"Invalid JSON: {source_filepath}") from exc
+        except UnicodeDecodeError as exc:
+            raise JsonImportError(f"UTF-8 decode failed: {source_filepath}") from exc
 
         platform = source_platform or self._detect_platform(data, source_filepath)
         conversations = self._extract_conversations(data)
