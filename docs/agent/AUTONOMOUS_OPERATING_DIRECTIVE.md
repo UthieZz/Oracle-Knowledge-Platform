@@ -1,28 +1,32 @@
 # OKP — PERMANENT AUTONOMOUS OPERATING DIRECTIVE
 
-**Status:** Binding for all scheduled and daily autonomous engineering runs.  
-**Updated:** 2026-12-09  
+**Status:** Binding for all scheduled and daily autonomous engineering runs.
+**Updated:** 2026-12-16
 **Authority:** This directive + `docs/DAILY_AGENT_PROMPT.md` + the active priority execution doc. Repository evidence outranks chat history.
 
 ---
 
-## ACTIVE PRIORITY
+## ACTIVE PRIORITY (UPDATED 2026-12-16)
 
 ```text
-ACTIVE PRIORITY: P2 — Architecture Reconciliation and Full-Workflow Verification
-Authority document: docs/agent/P2_EXECUTION.md
+ACTIVE PRIORITY: P1 — security / provenance / authorization consistency.
+P2 is ACCEPTED (owner commit 35366a2e + live verification).
+Current main baseline: cc55e7e2.
+Do not treat P2 as open unless new regression evidence appears.
+Sequence: P2 (closed) -> P1 (active) -> P3 -> P4 -> P5.
+Repository + dated docs outrank all prior agent memory and chat checkpoints.
+Handoff reference branch: handoff/p1-local-reference @ 1de162ca (archive only, not development tip).
 ```
 
-Complete **only** the remaining P2 acceptance criteria with reproducible evidence.
-
-Do **not** pursue “100% completion across all P categories” in one campaign. That objective is forbidden.
+Complete only the remaining P1 acceptance criteria with reproducible evidence.
+Do **not** pursue "100% completion across all P categories" in one campaign. That objective is forbidden.
 
 ---
 
-## Fixed sequence after P2
+## Fixed sequence
 
-1. **P2** — close every acceptance row in `docs/agent/P2_EXECUTION.md` (current).
-2. **P1** — security / provenance / authorization consistency (remaining boundaries + fail-closed evidence).
+1. **P2** — ACCEPTED (closed). Do not reopen without new regression evidence.
+2. **P1** — security / provenance / authorization consistency (remaining boundaries + fail-closed evidence). **ACTIVE**
 3. **P3** — residual local pilot operability only.
 4. **P4** — one business integration, only after P1+P2 gates.
 5. **P5** — B2B readiness evidence pack, not feature expansion.
@@ -31,12 +35,13 @@ P0 is maintain-only unless a proven regression appears.
 
 ---
 
+
 ## Mandatory instruction loading (every run)
 
 1. `docs/DAILY_AGENT_PROMPT.md`
 2. This file
 3. `docs/agent/AGENT_COORDINATION.md`
-4. `docs/agent/P2_EXECUTION.md` (while P2 is active)
+4. `docs/agent/P2_EXECUTION.md` (historical — P2 accepted) / `docs/agent/P1_EXECUTION.md` (when present)
 5. `docs/architecture/ADR-0001-studio-local-sqlite-boundary.md` (binding Studio storage/data-mode decision)
 6. `ROADMAP.md`
 7. `docs/IMPLEMENTATION_OWNERSHIP.md`

@@ -53,20 +53,23 @@ That aim is achieved by sequential gates, not by parallel “finish everything�
 | Order | Priority | Agent behaviour |
 |------|----------|-----------------|
 | 0 | **P0** Connect reliability | Maintain only. Re-open only if a regression is proven. |
-| 1 | **P2** Architecture reconciliation & full-workflow verification | **ACTIVE until acceptance criteria in `docs/agent/P2_EXECUTION.md` are all evidenced.** |
-| 2 | **P1** Security / provenance / authorization consistency | Activate only after P2 acceptance is evidence-complete. |
-| 3 | **P3** Local pilot operability | Residual polish only after P2; do not invent packaging. |
+| 1 | **P2** Architecture reconciliation & full-workflow verification | **ACCEPTED (closed via owner commit 35366a2e + live verification).** Do not reopen without new regression evidence. |
+| 2 | **P1** Security / provenance / authorization consistency | **ACTIVE — complete remaining boundaries + fail-closed evidence.** |
+| 3 | **P3** Local pilot operability | Residual polish only after P1; do not invent packaging. |
 | 4 | **P4** Business integration | Only after P1 + P2 gates. One integration at a time. |
 | 5 | **P5** B2B validation | Evidence pack and readiness checklist — not feature build-out. |
 
-**Active mission until P2 is closed:**
+**Active mission (updated 2026-12-16):**
 
 ```text
-ACTIVE PRIORITY: P2 — Architecture Reconciliation and Full-Workflow Verification
-Authority: docs/agent/P2_EXECUTION.md
+ACTIVE PRIORITY: P1 — security / provenance / authorization consistency.
+P2 is ACCEPTED (owner commit 35366a2e + live verification).
+Current main baseline: cc55e7e2.
+Sequence: P2 (closed) -> P1 (active) -> P3 -> P4 -> P5.
+Handoff reference branch: handoff/p1-local-reference @ 1de162ca (archive only, not development tip).
 ```
 
-Work only the next incomplete P2 acceptance row. Do not start P1/P3/P4/P5 implementation work unless required to unblock a P2 acceptance criterion, and say so explicitly.
+Complete only the remaining P1 acceptance criteria with reproducible evidence. Do not pursue "100% completion across all P categories" in one campaign.
 
 ---
 
