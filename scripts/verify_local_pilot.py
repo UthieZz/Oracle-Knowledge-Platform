@@ -83,6 +83,16 @@ def main() -> int:
             print("FAIL: initial package missing marker", file=sys.stderr)
             return 1
 
+        exporter = SQLiteExporter(export_db)
+        source_ids = {
+            rid[4:] for obj in pkg.objects for rid in obj.provenance.source_record_ids
+            if rid.startswith("src:")
+        }
+        if not source_ids:
+            print("FAIL: no stable source marker", file=sys.stderr)
+            return 1
+        exporter.export(pkg, tenant, silo, snapshot_source_ids=source_ids)
+
         # --- Phase 2: simulate crash/restart with source update ---
         updated_marker = "OKP_LOCAL_PILOT_UPDATED_MARKER_99"
         pilot_file.write_text(
@@ -119,6 +129,13 @@ def main() -> int:
             return 1
 
         # --- Phase 3: simulate crash/restart with source deletion ---
+        exporter.export(pkg_upd, tenant, silo, snapshot_source_ids=source_ids)
+        with sqlite3.connect(export_db) as conn:
+            stored = [row[0] for row in conn.execute("SELECT content FROM knowledge_objects")]
+        if len(stored) != 1 or updated_marker not in stored[0]:
+            print("FAIL: SQLite did not replace the original version", file=sys.stderr)
+            return 1
+
         pilot_file.unlink()  # delete while "stopped"
 
         # New connector instance (restart) from same snapshot
@@ -153,14 +170,13 @@ def main() -> int:
             return 1
 
         # --- Phase 4: export + search on final package ---
-        exporter = SQLiteExporter(export_db)
-        exporter.export(pkg2, tenant, silo)
+        exporter.export(pkg2, tenant, silo, snapshot_source_ids=source_ids)
 
         with sqlite3.connect(export_db) as conn:
             cur = conn.cursor()
             cur.execute(
-                "SELECT object_id, title, content FROM knowledge_objects WHERE content LIKE ?",
-                (f"%{marker}%",),
+                "SELECT object_id, title, content FROM knowledge_objects WHERE content LIKE ? OR content LIKE ?",
+                (f"%{marker}%", f"%{updated_marker}%"),
             )
             rows = cur.fetchall()
 
@@ -179,3 +195,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

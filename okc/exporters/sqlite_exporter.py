@@ -2,7 +2,7 @@ from contextlib import closing
 import sqlite3
 import json
 import logging
-from typing import Optional
+from typing import AbstractSet, Optional
 from okc.models.knowledge_package import KnowledgePackage
 
 logger = logging.getLogger(__name__)
@@ -112,11 +112,18 @@ class SQLiteExporter:
         tenant_id: str,
         silo_id: str,
         strict_permissions: bool = False,
+        *,
+        snapshot_source_ids: Optional[AbstractSet[str]] = None,
     ) -> None:
         """Saves compiled knowledge package contents into SQLite.
 
         Refuses the whole export if any object provenance does not match the
         target tenant/silo. Does not rewrite object content or provenance.
+
+        Exports are incremental unless the caller supplies authoritative
+        snapshot_source_ids (permission keys without the 'src:' prefix).
+        Supply the previous source ID even when deletion leaves no objects.
+        An explicit denial revokes stored versions even in incremental mode.
 
         Permission filtering (aligned with KnowledgePackageRetriever):
         - Explicit read=False entries are always excluded (fail-closed for recorded denials).
@@ -124,13 +131,39 @@ class SQLiteExporter:
         - strict_permissions=True: objects with a source identity but no permission entry are excluded.
         """
         self._require_isolated_target(package, tenant_id, silo_id)
+        if snapshot_source_ids is not None and (
+            not isinstance(snapshot_source_ids, (set, frozenset))
+            or any(not isinstance(key, str) or not key.strip() for key in snapshot_source_ids)
+        ):
+            raise SQLiteExportError("Expected a set of nonempty snapshot source IDs.")
+        replace = set(snapshot_source_ids or ())
+        permissions = package.metadata.get("permissions")
+        if isinstance(permissions, dict):
+            replace.update(
+                key for key, rule in permissions.items()
+                if isinstance(rule, dict) and rule.get("read") is False
+            )
         objects_to_export = [
             obj for obj in package.objects
             if not self._is_forbidden(obj, package, strict_permissions)
         ]
         with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+            if replace:
+                self._remove_sources(cursor, tenant_id, silo_id, replace)
             for obj in objects_to_export:
+                if snapshot_source_ids and any(
+                    rid.startswith("src:") and rid[4:] in snapshot_source_ids
+                    for rid in obj.provenance.source_record_ids
+                ):
+                    # Any remaining row with this ID belongs outside the snapshot.
+                    collision = cursor.execute(
+                        "SELECT 1 FROM knowledge_objects WHERE tenant_id=? AND silo_id=? AND object_id=?",
+                        (tenant_id, silo_id, obj.object_id),
+                    ).fetchone()
+                    if collision:
+                        raise SQLiteExportError("Object ID already owned outside this snapshot.")
                 cursor.execute("""
                     INSERT INTO knowledge_objects
                     (object_id, tenant_id, silo_id, source_platform, title, content, raw_json)
@@ -174,6 +207,26 @@ class SQLiteExporter:
             f"to local SQLite DB: {self.db_path} (strict_permissions={strict_permissions})"
         )
 
+    @staticmethod
+    def _remove_sources(cursor, tenant_id, silo_id, source_ids):
+        """Remove projections by stored provenance, never by title or content."""
+        scope = (tenant_id, silo_id)
+        markers = {"src:" + key for key in source_ids}
+        rows = cursor.execute(
+            "SELECT object_id, raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=?",
+            scope,
+        )
+        targets = []
+        for object_id, raw in rows:
+            if not raw:
+                continue  # Legacy rows without source ownership cannot be reconciled.
+            records = json.loads(raw).get("provenance", {}).get("source_record_ids", [])
+            if not markers.isdisjoint(records):
+                targets.append((*scope, object_id))
+        where = " WHERE tenant_id=? AND silo_id=? AND object_id=?"
+        cursor.executemany("DELETE FROM evidence_spans" + where, targets)
+        cursor.executemany("DELETE FROM knowledge_objects" + where, targets)
+
     def _is_forbidden(
         self, obj, package: KnowledgePackage, strict_permissions: bool
     ) -> bool:
@@ -212,3 +265,4 @@ class SQLiteExporter:
                     f"{provenance.tenant_id}/{provenance.silo_id} does not match "
                     f"export target {tenant_id}/{silo_id}."
                 )
+
