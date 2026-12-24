@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 class SQLiteExportError(ValueError):
-    """Export refused because tenant/silo identity does not match object provenance."""
+    """Export refused because scope or projection ownership is inconsistent."""
 
 
 class SQLiteExporter:
@@ -125,6 +125,9 @@ class SQLiteExporter:
         Supply the previous source ID even when deletion leaves no objects.
         An explicit denial revokes stored versions even in incremental mode.
 
+        Each supplied object carries its complete evidence list. A reused
+        object or span ID cannot transfer ownership across sources.
+
         Permission filtering (aligned with KnowledgePackageRetriever):
         - Explicit read=False entries are always excluded (fail-closed for recorded denials).
         - strict_permissions=False (default, pilot): objects without a permission entry are included.
@@ -153,17 +156,21 @@ class SQLiteExporter:
             if replace:
                 self._remove_sources(cursor, tenant_id, silo_id, replace)
             for obj in objects_to_export:
-                if snapshot_source_ids and any(
-                    rid.startswith("src:") and rid[4:] in snapshot_source_ids
-                    for rid in obj.provenance.source_record_ids
-                ):
-                    # Any remaining row with this ID belongs outside the snapshot.
-                    collision = cursor.execute(
-                        "SELECT 1 FROM knowledge_objects WHERE tenant_id=? AND silo_id=? AND object_id=?",
-                        (tenant_id, silo_id, obj.object_id),
-                    ).fetchone()
-                    if collision:
+                identity = (tenant_id, silo_id, obj.object_id)
+                previous = cursor.execute(
+                    "SELECT raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=? AND object_id=?",
+                    identity,
+                ).fetchone()
+                if previous is not None:
+                    # A scoped replacement was already removed above. An
+                    # incremental update must keep the same source markers.
+                    owners = self._source_ids(obj.provenance.source_record_ids)
+                    if owners != self._stored_sources(previous[0]):
                         raise SQLiteExportError("Object ID already owned outside this snapshot.")
+                    cursor.execute(
+                        "DELETE FROM evidence_spans WHERE tenant_id=? AND silo_id=? AND object_id=?",
+                        identity,
+                    )
                 cursor.execute("""
                     INSERT INTO knowledge_objects
                     (object_id, tenant_id, silo_id, source_platform, title, content, raw_json)
@@ -187,11 +194,7 @@ class SQLiteExporter:
                         INSERT INTO evidence_spans
                         (span_id, object_id, tenant_id, silo_id, message_id, role, content)
                         VALUES (?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(span_id, tenant_id, silo_id) DO UPDATE SET
-                            object_id = excluded.object_id,
-                            message_id = excluded.message_id,
-                            role = excluded.role,
-                            content = excluded.content
+                        ON CONFLICT(span_id, tenant_id, silo_id) DO NOTHING
                     """, (
                         span.span_id,
                         obj.object_id,
@@ -201,6 +204,8 @@ class SQLiteExporter:
                         span.role,
                         span.content
                     ))
+                    if cursor.rowcount != 1:
+                        raise SQLiteExportError("Duplicate or already owned evidence span ID.")
             conn.commit()
         logger.info(
             f"Exported {len(objects_to_export)} of {len(package.objects)} objects "
@@ -208,20 +213,26 @@ class SQLiteExporter:
         )
 
     @staticmethod
-    def _remove_sources(cursor, tenant_id, silo_id, source_ids):
+    def _source_ids(records):
+        return {rid[4:] for rid in records if rid.startswith("src:")}
+
+    @classmethod
+    def _stored_sources(cls, raw):
+        if not raw:
+            return set()  # Legacy rows have no known source markers.
+        return cls._source_ids(json.loads(raw).get("provenance", {}).get("source_record_ids", []))
+
+    @classmethod
+    def _remove_sources(cls, cursor, tenant_id, silo_id, source_ids):
         """Remove projections by stored provenance, never by title or content."""
         scope = (tenant_id, silo_id)
-        markers = {"src:" + key for key in source_ids}
         rows = cursor.execute(
             "SELECT object_id, raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=?",
             scope,
         )
         targets = []
         for object_id, raw in rows:
-            if not raw:
-                continue  # Legacy rows without source ownership cannot be reconciled.
-            records = json.loads(raw).get("provenance", {}).get("source_record_ids", [])
-            if not markers.isdisjoint(records):
+            if not source_ids.isdisjoint(cls._stored_sources(raw)):
                 targets.append((*scope, object_id))
         where = " WHERE tenant_id=? AND silo_id=? AND object_id=?"
         cursor.executemany("DELETE FROM evidence_spans" + where, targets)
@@ -233,10 +244,7 @@ class SQLiteExporter:
         """Return True if the object should be excluded from export under the permission model."""
         raw_permissions = package.metadata.get("permissions", {})
         permissions = raw_permissions if isinstance(raw_permissions, dict) else {}
-        src_ids = [
-            rid[4:] for rid in obj.provenance.source_record_ids
-            if rid.startswith("src:")
-        ]
+        src_ids = self._source_ids(obj.provenance.source_record_ids)
         if not src_ids:
             return False  # No source identity -> no permission gate
         has_explicit = False
@@ -257,6 +265,10 @@ class SQLiteExporter:
             raise SQLiteExportError("tenant_id and silo_id are required.")
         if package is None:
             raise SQLiteExportError("KnowledgePackage is required.")
+        # Revocations and deletion snapshots may have no objects to validate.
+        for field, expected in (("tenant_id", tenant_id), ("silo_id", silo_id)):
+            if package.metadata.get(field, expected) != expected:
+                raise SQLiteExportError(f"Package {field} does not match export target.")
         for obj in package.objects:
             provenance = obj.provenance
             if provenance.tenant_id != tenant_id or provenance.silo_id != silo_id:
@@ -265,4 +277,3 @@ class SQLiteExporter:
                     f"{provenance.tenant_id}/{provenance.silo_id} does not match "
                     f"export target {tenant_id}/{silo_id}."
                 )
-

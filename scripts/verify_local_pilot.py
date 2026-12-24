@@ -16,6 +16,7 @@ from __future__ import annotations
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 # Bootstrap project root
@@ -28,6 +29,7 @@ from okc.connect.local_folder_connector import LocalFolderConnector
 from okc.connect.sync_engine import SyncEngine
 from okc.exporters.sqlite_exporter import SQLiteExporter
 from okc.models.knowledge_package import KnowledgePackage
+from okc.server.sqlite_reader import SQLiteKnowledgeReader
 
 
 def main() -> int:
@@ -84,6 +86,7 @@ def main() -> int:
             return 1
 
         exporter = SQLiteExporter(export_db)
+        reader = SQLiteKnowledgeReader(export_db)
         source_ids = {
             rid[4:] for obj in pkg.objects for rid in obj.provenance.source_record_ids
             if rid.startswith("src:")
@@ -128,14 +131,12 @@ def main() -> int:
             print("FAIL: package did not reflect update after restart", file=sys.stderr)
             return 1
 
-        # --- Phase 3: simulate crash/restart with source deletion ---
         exporter.export(pkg_upd, tenant, silo, snapshot_source_ids=source_ids)
-        with sqlite3.connect(export_db) as conn:
-            stored = [row[0] for row in conn.execute("SELECT content FROM knowledge_objects")]
-        if len(stored) != 1 or updated_marker not in stored[0]:
+        if reader.search(tenant, silo, marker) or not reader.search(tenant, silo, updated_marker):
             print("FAIL: SQLite did not replace the original version", file=sys.stderr)
             return 1
 
+        # --- Phase 3: simulate crash/restart with source deletion ---
         pilot_file.unlink()  # delete while "stopped"
 
         # New connector instance (restart) from same snapshot
@@ -165,24 +166,20 @@ def main() -> int:
         # After deletion, package should no longer contain the marker object
         pkg2 = KnowledgePackage.from_json(Path(package_path).read_text(encoding="utf-8"))
         contents2 = " ".join(o.content for o in pkg2.objects) if pkg2.objects else ""
-        if marker in contents2:
+        if marker in contents2 or updated_marker in contents2:
             print("FAIL: marker still present after deletion + restart processing", file=sys.stderr)
             return 1
 
         # --- Phase 4: export + search on final package ---
         exporter.export(pkg2, tenant, silo, snapshot_source_ids=source_ids)
 
-        with sqlite3.connect(export_db) as conn:
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT object_id, title, content FROM knowledge_objects WHERE content LIKE ? OR content LIKE ?",
-                (f"%{marker}%", f"%{updated_marker}%"),
-            )
-            rows = cur.fetchall()
-
-        if rows:
-            print("FAIL: lexical search still found marker after deletion", file=sys.stderr)
+        if reader.list_knowledge_objects(tenant, silo):
+            print("FAIL: SQLite still contains objects after deletion", file=sys.stderr)
             return 1
+        with closing(sqlite3.connect(export_db)) as conn:
+            if conn.execute("SELECT 1 FROM evidence_spans LIMIT 1").fetchone():
+                print("FAIL: SQLite still contains evidence after deletion", file=sys.stderr)
+                return 1
 
         print("OK: local pilot path verified (including restart+update+deletion convergence)")
         print(f"  initial objects: 1")
@@ -195,4 +192,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -82,3 +82,58 @@ def test_snapshot_cannot_overwrite_another_source_with_same_object_id(tmp_path):
     exporter.export(package(), "t", "s", snapshot_source_ids={"a"})
     assert SQLiteKnowledgeReader(str(path)).search("t", "s", "same")
     assert spans(path) == [("t", "s", "same")]
+
+
+def test_same_object_update_replaces_its_evidence(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("old"), "t", "s")
+    exporter.export(package("other", source="b"), "t", "s")
+    revised = package("new")
+    revised.objects[0].object_id = "old"
+    exporter.export(revised, "t", "s")
+    reader = SQLiteKnowledgeReader(str(path))
+    assert not reader.search("t", "s", "old")
+    assert reader.search("t", "s", "new")
+    assert spans(path) == [("t", "s", "new"), ("t", "s", "other")]
+
+
+def test_snapshot_cannot_take_another_objects_span(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("old"), "t", "s")
+    exporter.export(package("other", source="b"), "t", "s")
+    revised = package("new")
+    revised.objects[0].evidence[0].span_id = "other"
+    with pytest.raises(SQLiteExportError, match="span"):
+        exporter.export(revised, "t", "s", snapshot_source_ids={"a"})
+    reader = SQLiteKnowledgeReader(str(path))
+    assert sorted(row["id"] for row in reader.list_knowledge_objects("t", "s")) == ["old", "other"]
+    with closing(sqlite3.connect(path)) as db:
+        assert sorted(db.execute("SELECT object_id, span_id, content FROM evidence_spans")) == [
+            ("old", "old", "old"), ("other", "other", "other")
+        ]
+
+
+def test_incremental_collision_cannot_change_source_ownership(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("same", source="b"), "t", "s")
+    with pytest.raises(SQLiteExportError):
+        exporter.export(package("same"), "t", "s")
+    exporter.export(package(read=False), "t", "s", strict_permissions=True)
+    assert SQLiteKnowledgeReader(str(path)).search("t", "s", "same")
+    assert spans(path) == [("t", "s", "same")]
+
+
+@pytest.mark.parametrize("field", ["tenant_id", "silo_id"])
+def test_payload_free_denial_must_match_declared_scope(tmp_path, field):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("old"), "t", "s")
+    denial = package(read=False)
+    denial.metadata[field] = "foreign"
+    with pytest.raises(SQLiteExportError):
+        exporter.export(denial, "t", "s", strict_permissions=True)
+    assert SQLiteKnowledgeReader(str(path)).search("t", "s", "old")
+    assert spans(path) == [("t", "s", "old")]
