@@ -123,7 +123,10 @@ class SQLiteExporter:
         Exports are incremental unless the caller supplies authoritative
         snapshot_source_ids (permission keys without the 'src:' prefix).
         Supply the previous source ID even when deletion leaves no objects.
-        An explicit denial revokes stored versions even in incremental mode.
+        After scope validation, explicit denials commit independently before
+        ordinary writes. A failed replacement still raises and rolls back, but
+        cannot restore revoked objects or spans. Mixed payloads must identify
+        their sources and cannot reclaim IDs removed by the denial.
 
         Each supplied object carries its complete evidence list. A reused
         object or span ID cannot transfer ownership across sources.
@@ -134,27 +137,54 @@ class SQLiteExporter:
         - strict_permissions=True: objects with a source identity but no permission entry are excluded.
         """
         self._require_isolated_target(package, tenant_id, silo_id)
+        permissions = package.metadata.get("permissions")
+        denied = set()
+        if isinstance(permissions, dict):
+            denied = {
+                key for key, rule in permissions.items()
+                if isinstance(key, str) and key.strip()
+                and isinstance(rule, dict) and rule.get("read") is False
+            }
+        if denied:
+            # A savepoint cannot survive a transaction-wide SQLite rollback.
+            with closing(sqlite3.connect(self.db_path)) as conn:
+                cursor = conn.cursor()
+                cursor.execute("BEGIN IMMEDIATE")
+                revoked, spans, unresolved = self._remove_sources(
+                    cursor, tenant_id, silo_id, denied, revocation=True
+                )
+                conn.commit()
+            logger.info("Committed SQLite revocations: %d objects, %d spans.", len(revoked), len(spans))
+            if unresolved:
+                raise SQLiteExportError("Invalid stored provenance; only known revocations committed.")
+            for key, rule in permissions.items():
+                if (not isinstance(key, str) or not key.strip() or not isinstance(rule, dict)
+                        or not isinstance(rule.get("read"), bool)):
+                    raise SQLiteExportError("Invalid permission in mixed revocation.")
+
         if snapshot_source_ids is not None and (
             not isinstance(snapshot_source_ids, (set, frozenset))
             or any(not isinstance(key, str) or not key.strip() for key in snapshot_source_ids)
         ):
             raise SQLiteExportError("Expected a set of nonempty snapshot source IDs.")
-        replace = set(snapshot_source_ids or ())
-        permissions = package.metadata.get("permissions")
-        if isinstance(permissions, dict):
-            replace.update(
-                key for key, rule in permissions.items()
-                if isinstance(rule, dict) and rule.get("read") is False
-            )
-        objects_to_export = [
-            obj for obj in package.objects
-            if not self._is_forbidden(obj, package, strict_permissions)
-        ]
+        objects_to_export = []
+        for obj in package.objects:
+            if self._is_forbidden(obj, package, strict_permissions):
+                continue
+            if denied:
+                owners = self._source_ids(obj.provenance.source_record_ids)
+                if not owners or any(not key.strip() for key in owners):
+                    raise SQLiteExportError("Mixed revocation requires explicit source identity.")
+                if strict_permissions and not owners.issubset(permissions):
+                    raise SQLiteExportError("Missing source permission in mixed revocation.")
+                if obj.object_id in revoked or any(span.span_id in spans for span in obj.evidence):
+                    raise SQLiteExportError("Cannot transfer revoked object or span ownership.")
+            objects_to_export.append(obj)
         with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute("BEGIN IMMEDIATE")
-            if replace:
-                self._remove_sources(cursor, tenant_id, silo_id, replace)
+            if snapshot_source_ids:
+                self._remove_sources(cursor, tenant_id, silo_id, snapshot_source_ids)
             for obj in objects_to_export:
                 identity = (tenant_id, silo_id, obj.object_id)
                 previous = cursor.execute(
@@ -220,23 +250,44 @@ class SQLiteExporter:
     def _stored_sources(cls, raw):
         if not raw:
             return set()  # Legacy rows have no known source markers.
-        return cls._source_ids(json.loads(raw).get("provenance", {}).get("source_record_ids", []))
+        records = json.loads(raw).get("provenance", {}).get("source_record_ids", [])
+        if not isinstance(records, list):
+            raise SQLiteExportError("Invalid stored provenance.")
+        return cls._source_ids(records)
 
     @classmethod
-    def _remove_sources(cls, cursor, tenant_id, silo_id, source_ids):
+    def _remove_sources(cls, cursor, tenant_id, silo_id, source_ids, *, revocation=False):
         """Remove projections by stored provenance, never by title or content."""
         scope = (tenant_id, silo_id)
         rows = cursor.execute(
             "SELECT object_id, raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=?",
             scope,
         )
-        targets = []
+        targets = set()
+        unresolved = False
         for object_id, raw in rows:
-            if not source_ids.isdisjoint(cls._stored_sources(raw)):
-                targets.append((*scope, object_id))
+            try:
+                owners = cls._stored_sources(raw)
+            except (ValueError, TypeError, AttributeError):
+                if not revocation:
+                    raise SQLiteExportError("Invalid stored provenance.")
+                # Do not guess ownership or let one corrupt row veto known denials.
+                unresolved = True
+                continue
+            if not source_ids.isdisjoint(owners):
+                targets.add(object_id)
+        spans = set()
+        if revocation and targets:
+            spans = {
+                span_id for object_id, span_id in cursor.execute(
+                    "SELECT object_id, span_id FROM evidence_spans WHERE tenant_id=? AND silo_id=?", scope
+                ) if object_id in targets
+            }
         where = " WHERE tenant_id=? AND silo_id=? AND object_id=?"
-        cursor.executemany("DELETE FROM evidence_spans" + where, targets)
-        cursor.executemany("DELETE FROM knowledge_objects" + where, targets)
+        identities = [(*scope, key) for key in targets]
+        cursor.executemany("DELETE FROM evidence_spans" + where, identities)
+        cursor.executemany("DELETE FROM knowledge_objects" + where, identities)
+        return targets, spans, unresolved
 
     def _is_forbidden(
         self, obj, package: KnowledgePackage, strict_permissions: bool

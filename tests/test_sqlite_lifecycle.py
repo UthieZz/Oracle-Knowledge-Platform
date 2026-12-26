@@ -137,3 +137,123 @@ def test_payload_free_denial_must_match_declared_scope(tmp_path, field):
         exporter.export(denial, "t", "s", strict_permissions=True)
     assert SQLiteKnowledgeReader(str(path)).search("t", "s", "old")
     assert spans(path) == [("t", "s", "old")]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_denial_survives_unrelated_span_collision(tmp_path, strict, caplog):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    reader = SQLiteKnowledgeReader(str(path))
+    for tenant, silo in [("t", "s"), ("u", "s"), ("t", "x")]:
+        exporter.export(package("revoked1", tenant=tenant, silo=silo), tenant, silo)
+    exporter.export(package("revoked2"), "t", "s")
+    exporter.export(package("protected", "b"), "t", "s")
+    exporter.export(package("previous", "c"), "t", "s")
+
+    mixed = package("replacement", "c")
+    mixed.metadata["permissions"]["a"] = {"read": False}
+    mixed.objects[0].evidence[0].span_id = "protected"
+    with caplog.at_level("INFO", logger="okc.exporters.sqlite_exporter"):
+        with pytest.raises(SQLiteExportError, match="span"):
+            exporter.export(mixed, "t", "s", strict_permissions=strict, snapshot_source_ids={"c"})
+
+    for current in (reader, SQLiteKnowledgeReader(str(path))):
+        assert sorted(o["id"] for o in current.list_knowledge_objects("t", "s")) == [
+            "previous", "protected"
+        ]
+        assert not current.search("t", "s", "revoked")
+        assert current.search("t", "x", "revoked1")
+        assert current.search("u", "s", "revoked1")
+    with closing(sqlite3.connect(path)) as db:
+        assert sorted(db.execute(
+            "SELECT object_id, span_id, content FROM evidence_spans WHERE tenant_id='t' AND silo_id='s'"
+        )) == [("previous", "previous", "previous"), ("protected", "protected", "protected")]
+    assert ("t", "x", "revoked1") in spans(path)
+    assert ("u", "s", "revoked1") in spans(path)
+    assert "Committed SQLite revocations" in caplog.text
+
+    restarted = SQLiteExporter(str(path))
+    restarted.export(package(read=False), "t", "s")  # idempotent retry
+    restarted.export(package("restored"), "t", "s", strict_permissions=True)
+    assert reader.search("t", "s", "restored")
+    assert ("t", "s", "restored") in spans(path)
+    assert not reader.search("t", "s", "revoked")
+
+
+def test_denial_survives_database_rollback_of_replacement(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("revoked"), "t", "s")
+    exporter.export(package("previous", "b"), "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("""CREATE TRIGGER reject_span BEFORE INSERT ON evidence_spans
+                      BEGIN SELECT RAISE(ROLLBACK, 'failed span'); END""")
+    mixed = package("replacement", "b")
+    mixed.metadata["permissions"]["a"] = {"read": False}
+    with pytest.raises(sqlite3.IntegrityError, match="failed span"):
+        exporter.export(mixed, "t", "s", snapshot_source_ids={"b"})
+    assert [o["id"] for o in SQLiteKnowledgeReader(str(path)).list_knowledge_objects("t", "s")] == [
+        "previous"
+    ]
+    assert spans(path) == [("t", "s", "previous")]
+
+
+def test_denial_cannot_be_undone_by_unattributed_payload(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("revoked"), "t", "s")
+    mixed = package("revoked", read=False)
+    mixed.objects[0].provenance.source_record_ids = ["opaque"]
+    with pytest.raises(SQLiteExportError, match="source"):
+        exporter.export(mixed, "t", "s")
+    assert not SQLiteKnowledgeReader(str(path)).list_knowledge_objects("t", "s")
+    assert not spans(path)
+
+
+def test_malformed_stored_provenance_cannot_block_known_denial(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("revoked"), "t", "s")
+    exporter.export(package("unresolved", "b"), "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE knowledge_objects SET raw_json='{' WHERE object_id='unresolved'")
+        db.commit()
+    with pytest.raises(SQLiteExportError, match="provenance"):
+        exporter.export(package(read=False), "t", "s")
+    assert not SQLiteKnowledgeReader(str(path)).search("t", "s", "revoked")
+    assert spans(path) == [("t", "s", "unresolved")]
+
+
+@pytest.mark.parametrize("conflict", ["object", "span"])
+def test_mixed_denial_does_not_transfer_revoked_ids(tmp_path, conflict):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("revoked"), "t", "s")
+    mixed = package("replacement", "b")
+    if conflict == "object":
+        mixed.objects[0].object_id = "revoked"
+    else:
+        mixed.objects[0].evidence[0].span_id = "revoked"
+    mixed.metadata["permissions"]["a"] = {"read": False}
+    with pytest.raises(SQLiteExportError, match="ownership"):
+        exporter.export(mixed, "t", "s")
+    assert not SQLiteKnowledgeReader(str(path)).list_knowledge_objects("t", "s")
+    assert not spans(path)
+
+
+def test_mixed_denial_rejects_invalid_grant_but_accepts_corrected_retry(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("revoked"), "t", "s")
+    exporter.export(package("previous", "b"), "t", "s")
+    mixed = package("replacement", "b")
+    mixed.metadata["permissions"] = {"a": {"read": False}, "b": {"read": "false"}}
+    with pytest.raises(SQLiteExportError, match="permission"):
+        exporter.export(mixed, "t", "s", strict_permissions=True, snapshot_source_ids={"b"})
+    assert spans(path) == [("t", "s", "previous")]
+    mixed.metadata["permissions"]["b"]["read"] = True
+    exporter.export(mixed, "t", "s", strict_permissions=True, snapshot_source_ids={"b"})
+    assert spans(path) == [("t", "s", "replacement")]
+    assert [o["id"] for o in SQLiteKnowledgeReader(str(path)).list_knowledge_objects("t", "s")] == [
+        "replacement"
+    ]
