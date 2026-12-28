@@ -257,3 +257,106 @@ def test_mixed_denial_rejects_invalid_grant_but_accepts_corrected_retry(tmp_path
     assert [o["id"] for o in SQLiteKnowledgeReader(str(path)).list_knowledge_objects("t", "s")] == [
         "replacement"
     ]
+
+
+# A01: known remaining defect. This strict xfail is limited to the specific
+# unsafe acceptance; unexpected errors or invariant failures fail normally.
+class RevokedIdentityRetryAccepted(AssertionError):
+    pass
+
+
+@pytest.mark.xfail(
+    strict=True, raises=RevokedIdentityRetryAccepted,
+    reason="A01: deleted ownership history is lost across identical retries",
+)
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("conflict", ["object", "span"])
+@pytest.mark.parametrize("restart", [False, True])
+def test_identical_mixed_denial_retry_cannot_transfer_revoked_ids(
+    tmp_path, strict, conflict, restart,
+):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    for tenant, silo in [("t", "s"), ("u", "s"), ("t", "x")]:
+        exporter.export(package("revoked", tenant=tenant, silo=silo), tenant, silo)
+    exporter.export(package("protected", "c"), "t", "s")
+    exporter.export(package("previous", "b"), "t", "s")
+    mixed = package("replacement", "b")
+    mixed.metadata["permissions"]["a"] = {"read": False}
+    if conflict == "object":
+        mixed.objects[0].object_id = "revoked"
+    else:
+        mixed.objects[0].evidence[0].span_id = "revoked"
+
+    kwargs = {"strict_permissions": strict, "snapshot_source_ids": {"b"}}
+    expected_spans = [
+        ("t", "s", "previous"), ("t", "s", "protected"),
+        ("t", "x", "revoked"), ("u", "s", "revoked"),
+    ]
+
+    def assert_protected():
+        reader = SQLiteKnowledgeReader(str(path))
+        assert sorted(o["id"] for o in reader.list_knowledge_objects("t", "s")) == [
+            "previous", "protected"
+        ]
+        assert not reader.search("t", "s", "revoked")
+        assert reader.search("t", "x", "revoked")
+        assert reader.search("u", "s", "revoked")
+        assert spans(path) == expected_spans
+
+    with pytest.raises(SQLiteExportError, match="ownership"):
+        exporter.export(mixed, "t", "s", **kwargs)
+    assert_protected()
+
+    if restart:
+        # Use a new Python interpreter, not just a replacement exporter instance.
+        result = subprocess.run(
+            [sys.executable, "-c", '''
+import sys
+from okc.exporters.sqlite_exporter import SQLiteExporter, SQLiteExportError
+from okc.models.knowledge_package import KnowledgePackage
+try:
+    SQLiteExporter(sys.argv[1]).export(
+        KnowledgePackage.model_validate_json(sys.stdin.read()), "t", "s",
+        strict_permissions=sys.argv[2] == "True", snapshot_source_ids={"b"})
+except SQLiteExportError as exc:
+    if "ownership" not in str(exc):
+        raise
+    sys.exit(42)
+''', str(path), str(strict)],
+            cwd=Path(__file__).resolve().parents[1],
+            input=mixed.model_dump_json(), text=True, capture_output=True, timeout=30,
+        )
+        assert result.returncode in (0, 42), result.stderr
+        accepted = result.returncode == 0
+    else:
+        try:
+            exporter.export(mixed, "t", "s", **kwargs)
+        except SQLiteExportError as exc:
+            assert "ownership" in str(exc)
+            accepted = False
+        else:
+            accepted = True
+
+    if accepted:
+        # Capture the exact failure, without conflating it with resurrection
+        # of the original denied content or unrelated-scope corruption.
+        reader = SQLiteKnowledgeReader(str(path))
+        assert reader.search("t", "s", "replacement")
+        assert not reader.search("t", "s", "revoked")
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute(
+                "SELECT COUNT(*) FROM evidence_spans WHERE tenant_id=? AND silo_id=? AND content=?",
+                ("t", "s", "revoked"),
+            ).fetchone()[0] == 0
+        assert reader.search("t", "s", "protected")
+        assert reader.search("t", "x", "revoked")
+        assert reader.search("u", "s", "revoked")
+        raise RevokedIdentityRetryAccepted(
+            "Identical mixed payload accepted after revocation; replacement searchable"
+        )
+    assert_protected()
