@@ -104,6 +104,17 @@ class SQLiteExporter:
                 """)
                 cursor.execute("DROP TABLE _legacy_evidence_spans")
 
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS revoked_identities (
+                    tenant_id TEXT NOT NULL,
+                    silo_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    identity_id TEXT NOT NULL,
+                    object_id TEXT NOT NULL,
+                    sources TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, silo_id, kind, identity_id)
+                )
+            """)
             conn.commit()
 
     def export(
@@ -130,6 +141,8 @@ class SQLiteExporter:
 
         Each supplied object carries its complete evidence list. A reused
         object or span ID cannot transfer ownership across sources.
+        Revoked IDs stay reserved after regrant. Reuse requires explicit
+        read grants for the exact source set and the original span parent.
 
         Permission filtering (aligned with KnowledgePackageRetriever):
         - Explicit read=False entries are always excluded (fail-closed for recorded denials).
@@ -186,6 +199,7 @@ class SQLiteExporter:
             if snapshot_source_ids:
                 self._remove_sources(cursor, tenant_id, silo_id, snapshot_source_ids)
             for obj in objects_to_export:
+                self._check_revoked_ids(cursor, tenant_id, silo_id, obj, permissions)
                 identity = (tenant_id, silo_id, obj.object_id)
                 previous = cursor.execute(
                     "SELECT raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=? AND object_id=?",
@@ -242,6 +256,26 @@ class SQLiteExporter:
             f"to local SQLite DB: {self.db_path} (strict_permissions={strict_permissions})"
         )
 
+    @classmethod
+    def _check_revoked_ids(cls, cursor, tenant_id, silo_id, obj, permissions):
+        # Under the same write lock as snapshot removal and insertion.
+        identities = [("object", obj.object_id)]
+        identities.extend(("span", span.span_id) for span in obj.evidence)
+        for kind, key in identities:
+            reservation = cursor.execute(
+                """SELECT object_id, sources FROM revoked_identities
+                   WHERE tenant_id=? AND silo_id=? AND kind=? AND identity_id=?""",
+                (tenant_id, silo_id, kind, key),
+            ).fetchone()
+            if reservation is None:
+                continue
+            owners = cls._source_ids(obj.provenance.source_record_ids)
+            if (not owners or reservation != (obj.object_id, json.dumps(sorted(owners)))
+                    or not isinstance(permissions, dict)
+                    or any(not owner.strip() or not isinstance(permissions.get(owner), dict)
+                           or permissions[owner].get("read") is not True for owner in owners)):
+                raise SQLiteExportError("Revoked ownership requires explicit original grants.")
+
     @staticmethod
     def _source_ids(records):
         return {rid[4:] for rid in records if rid.startswith("src:")}
@@ -263,7 +297,7 @@ class SQLiteExporter:
             "SELECT object_id, raw_json FROM knowledge_objects WHERE tenant_id=? AND silo_id=?",
             scope,
         )
-        targets = set()
+        targets = {}
         unresolved = False
         for object_id, raw in rows:
             try:
@@ -274,20 +308,37 @@ class SQLiteExporter:
                 # Do not guess ownership or let one corrupt row veto known denials.
                 unresolved = True
                 continue
+            if revocation and (not owners or any(not key.strip() for key in owners)):
+                # Preserve unattributed rows, but refuse the ordinary write phase.
+                unresolved = True
             if not source_ids.isdisjoint(owners):
-                targets.add(object_id)
-        spans = set()
+                targets[object_id] = json.dumps(sorted(owners))
+        spans = {}
         if revocation and targets:
+            # Reserve identifiers before deleting either table. Keep the
+            # first owner even across repeated denial and restoration.
             spans = {
-                span_id for object_id, span_id in cursor.execute(
+                span_id: object_id for object_id, span_id in cursor.execute(
                     "SELECT object_id, span_id FROM evidence_spans WHERE tenant_id=? AND silo_id=?", scope
                 ) if object_id in targets
             }
+            reserve = """
+                INSERT INTO revoked_identities
+                    (tenant_id, silo_id, kind, identity_id, object_id, sources)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(tenant_id, silo_id, kind, identity_id) DO NOTHING
+            """
+            cursor.executemany(reserve, (
+                (*scope, "object", key, key, sources) for key, sources in targets.items()
+            ))
+            cursor.executemany(reserve, (
+                (*scope, "span", key, parent, targets[parent]) for key, parent in spans.items()
+            ))
         where = " WHERE tenant_id=? AND silo_id=? AND object_id=?"
         identities = [(*scope, key) for key in targets]
         cursor.executemany("DELETE FROM evidence_spans" + where, identities)
         cursor.executemany("DELETE FROM knowledge_objects" + where, identities)
-        return targets, spans, unresolved
+        return set(targets), set(spans), unresolved
 
     def _is_forbidden(
         self, obj, package: KnowledgePackage, strict_permissions: bool

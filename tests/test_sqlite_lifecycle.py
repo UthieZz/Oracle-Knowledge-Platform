@@ -259,16 +259,6 @@ def test_mixed_denial_rejects_invalid_grant_but_accepts_corrected_retry(tmp_path
     ]
 
 
-# A01: known remaining defect. This strict xfail is limited to the specific
-# unsafe acceptance; unexpected errors or invariant failures fail normally.
-class RevokedIdentityRetryAccepted(AssertionError):
-    pass
-
-
-@pytest.mark.xfail(
-    strict=True, raises=RevokedIdentityRetryAccepted,
-    reason="A01: deleted ownership history is lost across identical retries",
-)
 @pytest.mark.parametrize("strict", [False, True])
 @pytest.mark.parametrize("conflict", ["object", "span"])
 @pytest.mark.parametrize("restart", [False, True])
@@ -331,32 +321,87 @@ except SQLiteExportError as exc:
             cwd=Path(__file__).resolve().parents[1],
             input=mixed.model_dump_json(), text=True, capture_output=True, timeout=30,
         )
-        assert result.returncode in (0, 42), result.stderr
-        accepted = result.returncode == 0
+        assert result.returncode == 42, result.stderr
     else:
-        try:
+        with pytest.raises(SQLiteExportError, match="ownership"):
             exporter.export(mixed, "t", "s", **kwargs)
-        except SQLiteExportError as exc:
-            assert "ownership" in str(exc)
-            accepted = False
-        else:
-            accepted = True
-
-    if accepted:
-        # Capture the exact failure, without conflating it with resurrection
-        # of the original denied content or unrelated-scope corruption.
-        reader = SQLiteKnowledgeReader(str(path))
-        assert reader.search("t", "s", "replacement")
-        assert not reader.search("t", "s", "revoked")
-        with closing(sqlite3.connect(path)) as db:
-            assert db.execute(
-                "SELECT COUNT(*) FROM evidence_spans WHERE tenant_id=? AND silo_id=? AND content=?",
-                ("t", "s", "revoked"),
-            ).fetchone()[0] == 0
-        assert reader.search("t", "s", "protected")
-        assert reader.search("t", "x", "revoked")
-        assert reader.search("u", "s", "revoked")
-        raise RevokedIdentityRetryAccepted(
-            "Identical mixed payload accepted after revocation; replacement searchable"
-        )
     assert_protected()
+
+
+def test_revocation_history_survives_legacy_upgrade_and_regrant(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    original = package("key")
+    obj = original.objects[0]
+    obj.title, obj.content, obj.evidence[0].content = "private title", "private body", "private span"
+    exporter.export(original, "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        # Simulate a populated pre-metadata projection.
+        db.execute("DROP TABLE IF EXISTS revoked_identities")
+    exporter = SQLiteExporter(str(path))
+    reader = SQLiteKnowledgeReader(str(path))
+    assert reader.search("t", "s", "private")
+    for _ in range(2):
+        exporter.export(package(read=False), "t", "s")
+    assert not reader.search("t", "s", "private")
+    assert not spans(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert "private" not in " ".join(db.iterdump())
+        assert db.execute("SELECT count(*) FROM revoked_identities").fetchone() == (2,)
+    for source, grant in [("a", None), ("a", 1), ("b", True), ("", True)]:
+        retry = package("key", source)
+        retry.metadata["permissions"] = {} if grant is None else {source: {"read": grant}}
+        with pytest.raises(SQLiteExportError, match="ownership"):
+            exporter.export(retry, "t", "s")
+    exporter.export(package("key"), "t", "s", strict_permissions=True)
+    assert reader.search("t", "s", "key")
+    assert spans(path) == [("t", "s", "key")]
+    with pytest.raises(SQLiteExportError, match="ownership"):
+        exporter.export(package("key", "b"), "t", "s", snapshot_source_ids={"a"})
+    assert spans(path) == [("t", "s", "key")]
+
+
+def test_revocation_history_and_delete_are_atomic(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("key"), "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("""CREATE TRIGGER fail_delete BEFORE DELETE ON knowledge_objects
+                      BEGIN SELECT RAISE(ROLLBACK, 'delete failed'); END""")
+        with pytest.raises(sqlite3.IntegrityError, match="delete failed"):
+            exporter.export(package(read=False), "t", "s")
+        assert db.execute("SELECT count(*) FROM revoked_identities").fetchone() == (0,)
+    assert spans(path) == [("t", "s", "key")]
+
+
+def test_revoked_span_requires_same_parent_and_all_source_grants(tmp_path):
+    exporter = SQLiteExporter(str(tmp_path / "projection.db"))
+    pkg = package("key")
+    pkg.objects[0].provenance.source_record_ids.append("src:b")
+    pkg.metadata["permissions"]["b"] = {"read": True}
+    exporter.export(pkg, "t", "s")
+    exporter.export(package(read=False), "t", "s")
+    del pkg.metadata["permissions"]["b"]
+    with pytest.raises(SQLiteExportError, match="ownership"):
+        exporter.export(pkg, "t", "s")
+    pkg.metadata["permissions"]["b"] = {"read": True}
+    pkg.objects[0].object_id = "other"
+    with pytest.raises(SQLiteExportError, match="ownership"):
+        exporter.export(pkg, "t", "s")
+    pkg.objects[0].object_id = "key"
+    exporter.export(pkg, "t", "s")
+
+
+def test_missing_legacy_owner_blocks_mixed_writes_without_guessing(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("known"), "t", "s")
+    exporter.export(package("legacy", "b"), "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE knowledge_objects SET raw_json=NULL WHERE object_id='legacy'")
+        db.commit()
+    mixed = package("new", "c")
+    mixed.metadata["permissions"]["a"] = {"read": False}
+    with pytest.raises(SQLiteExportError, match="provenance"):
+        exporter.export(mixed, "t", "s")
+    assert spans(path) == [("t", "s", "legacy")]
