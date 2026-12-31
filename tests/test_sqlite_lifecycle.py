@@ -405,3 +405,166 @@ def test_missing_legacy_owner_blocks_mixed_writes_without_guessing(tmp_path):
     with pytest.raises(SQLiteExportError, match="provenance"):
         exporter.export(mixed, "t", "s")
     assert spans(path) == [("t", "s", "legacy")]
+
+
+def test_direct_file_identity_survives_edit_and_separates_identical_sources(tmp_path):
+    from okc.importers.text_importer import PlainTextImporter
+
+    importer = PlainTextImporter()
+    left, right = tmp_path / "a.md", tmp_path / "b.md"
+    for file in (left, right):
+        file.write_text("shared words", encoding="utf-8")
+    a, b = (importer.process(str(file), "t", "s") for file in (left, right))
+    owner = a.objects[0].provenance.source_record_ids[0]
+    assert owner != b.objects[0].provenance.source_record_ids[0]
+    assert str(tmp_path) not in owner
+    assert "src:" + owner in a.objects[0].provenance.source_record_ids
+    assert a.metadata["content_hash"] == b.metadata["content_hash"]
+    left.write_text("private revision", encoding="utf-8")
+    edited = importer.process(str(left), "t", "s")
+    assert edited.objects[0].object_id == a.objects[0].object_id
+    assert edited.objects[0].provenance.source_record_ids[0] == owner
+    path = tmp_path / "projection.db"
+    reader = SQLiteKnowledgeReader(str(path))
+    for pkg in (a, b, edited):
+        SQLiteExporter(str(path)).export(pkg, "t", "s")
+    assert len(spans(path)) == 2
+    assert len(reader.search("t", "s", "shared")) == 1
+    for _ in range(2):
+        SQLiteExporter(str(path)).export(package(source=owner, read=False), "t", "s")
+    assert not reader.search("t", "s", "revision")
+    assert len(reader.search("t", "s", "shared")) == len(spans(path)) == 1
+    with pytest.raises(SQLiteExportError):
+        SQLiteExporter(str(path)).export(edited, "t", "s")
+    edited.metadata["permissions"] = {owner: {"read": True}}
+    SQLiteExporter(str(path)).export(edited, "t", "s", strict_permissions=True)
+    assert reader.search("t", "s", "revision")
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_existing_raw_text_denial_no_hash_only_restore(tmp_path, strict):
+    import hashlib
+    from okc.importers.text_importer import PlainTextImporter
+
+    file = tmp_path / "source.md"
+    file.write_text("secret canary", encoding="utf-8")
+    raw = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
+    pkg = PlainTextImporter().process(str(file), "t", "s")
+    obj = pkg.objects[0]
+    obj.provenance.source_record_ids = [raw]
+    obj.object_id = "text_" + raw
+    obj.evidence[0].span_id = obj.object_id + "_span_0"
+    obj.evidence[0].message_id = raw
+    path = tmp_path / "projection.db"
+    SQLiteExporter(str(path))
+    # Seed a historical row directly, independent of new insertion policy.
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("INSERT INTO knowledge_objects(object_id,tenant_id,silo_id,source_platform,title,content,raw_json) VALUES (?, 't','s','local_file',?,?,?)",
+                   (obj.object_id, obj.title, obj.content, obj.model_dump_json()))
+        db.execute("INSERT INTO evidence_spans(span_id,object_id,tenant_id,silo_id,content) VALUES (?,?,'t','s',?)",
+                   (obj.evidence[0].span_id, obj.object_id, obj.content))
+        db.commit()
+    for _ in range(2):
+        SQLiteExporter(str(path)).export(package(source=raw, read=False), "t", "s", strict_permissions=strict)
+        assert not SQLiteKnowledgeReader(str(path)).search("t", "s", "canary")
+        assert not spans(path)
+    with closing(sqlite3.connect(path)) as db:
+        dump = " ".join(db.iterdump())
+        assert "canary" not in dump and str(file) not in dump
+    pkg.metadata["permissions"] = {raw: {"read": True}}
+    with pytest.raises(SQLiteExportError):
+        SQLiteExporter(str(path)).export(pkg, "t", "s")
+    fresh = PlainTextImporter().process(str(file), "t", "s")
+    with pytest.raises(SQLiteExportError):
+        SQLiteExporter(str(path)).export(fresh, "t", "s")
+    owner = fresh.objects[0].provenance.source_record_ids[0]
+    for conflict in ("object", "span"):
+        other = package("unrelated", "other")
+        if conflict == "object":
+            other.objects[0].object_id = fresh.objects[0].object_id
+        else:
+            other.objects[0].evidence[0].span_id = fresh.objects[0].evidence[0].span_id
+        with pytest.raises(SQLiteExportError):
+            SQLiteExporter(str(path)).export(other, "t", "s")
+    fresh.metadata["permissions"] = {owner: {"read": True}, raw: {"read": False}}
+    with pytest.raises(SQLiteExportError):
+        SQLiteExporter(str(path)).export(fresh, "t", "s")
+    fresh.metadata["permissions"] = {owner: {"read": True}}
+    SQLiteExporter(str(path)).export(fresh, "t", "s", strict_permissions=True)
+    assert SQLiteKnowledgeReader(str(path)).search("t", "s", "canary")
+    SQLiteExporter(str(path)).export(package(source=raw, read=False), "t", "s")
+    assert not SQLiteKnowledgeReader(str(path)).search("t", "s", "canary")
+    assert not spans(path)
+
+
+def test_unowned_rows_quarantined_on_deny(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    exporter.export(package("opaque"), "t", "s")
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE knowledge_objects SET raw_json=NULL")
+        db.commit()
+    with pytest.raises(SQLiteExportError, match="provenance"):
+        exporter.export(package(read=False), "t", "s")
+    reader = SQLiteKnowledgeReader(str(path))
+    assert not reader.list_knowledge_objects("t", "s")
+    assert not reader.search("t", "s", "opaque")
+    with pytest.raises(SQLiteExportError):
+        exporter.export(package("opaque", "other"), "t", "s")
+
+
+def test_connector_scoped_marker_wins_over_temporary_file_and_content(tmp_path):
+    from okc.connect.interfaces import SyncEvent
+    from okc.connect.knowledge_accumulator import KnowledgeAccumulator
+
+    acc = KnowledgeAccumulator()
+    db = tmp_path / "db"
+    def event(name, text, kind):
+        acc.process(SyncEvent(event_id=name + text, source="folder", tenant_id="t", silo_id="s",
+                              kind=kind, payload={"object_id": name, "text": text}))
+        SQLiteExporter(str(db)).export(acc.package, "t", "s")
+
+    event("one", "match", "create")
+    event("two", "match", "create")
+    assert len(spans(db)) == 2
+    event("one", "revision", "update")
+    reader = SQLiteKnowledgeReader(str(db))
+    assert len(reader.search("t", "s", "match")) == len(reader.search("t", "s", "revision")) == 1
+    assert len(spans(db)) == 2
+
+
+def test_unmarked_record_exact_denial_preserves_unrelated_rows(tmp_path):
+    path = tmp_path / "projection.db"
+    exporter = SQLiteExporter(str(path))
+    old = package("conversation", "conversation")
+    old.objects[0].provenance.source_record_ids = ["conversation"]
+    exporter.export(old, "t", "s")
+    exporter.export(package("protected"), "t", "s")
+    exporter.export(package(read=False), "t", "s")
+    reader = SQLiteKnowledgeReader(str(path))
+    assert reader.search("t", "s", "conversation")
+    exporter.export(package(source="conversation", read=False), "t", "s")
+    assert not reader.search("t", "s", "conversation")
+    assert not spans(path)
+    with pytest.raises(SQLiteExportError):
+        exporter.export(old, "t", "s")
+
+
+def test_pre_upgrade_connect_reservation_requires_explicit_grant(tmp_path):
+    from okc.importers.text_importer import PlainTextImporter
+
+    db = tmp_path / "projection.db"
+    source = "folder|t|s|one.txt"
+    old = package("text_0123456789abcdef", source)
+    old.objects[0].provenance.source_record_ids.insert(0, "0123456789abcdef")
+    exporter = SQLiteExporter(str(db))
+    exporter.export(old, "t", "s")
+    exporter.export(package(source=source, read=False), "t", "s")
+    file = tmp_path / "temporary.txt"
+    file.write_text("new version", encoding="utf-8")
+    new = PlainTextImporter().process(str(file), "t", "s", scoped_source_id=source)
+    with pytest.raises(SQLiteExportError):
+        exporter.export(new, "t", "s")
+    new.metadata["permissions"] = {source: {"read": True}}
+    exporter.export(new, "t", "s")
+    assert len(spans(db)) == 1

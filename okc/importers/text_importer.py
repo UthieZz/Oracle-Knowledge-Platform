@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from okc.models.text_identity import file_owner, text_object_id
 from okc.models.knowledge_package import (
     EvidenceSpan,
     KnowledgeObject,
@@ -28,10 +29,11 @@ class PlainTextImporter:
     """Import a UTF-8 .txt or .md file as one provenance-bearing object."""
 
     name = "plain_text_importer"
-    version = "1.0.0"
+    version = "2.0.0"
     source_platform = "local_file"
 
-    def process(self, source_filepath: str, tenant_id: str, silo_id: str, source_platform: str | None = None) -> KnowledgePackage:
+    def process(self, source_filepath: str, tenant_id: str, silo_id: str, source_platform: str | None = None,
+                *, scoped_source_id: str | None = None) -> KnowledgePackage:
         if not tenant_id or not silo_id:
             raise PlainTextImportError("tenant_id and silo_id are required.")
         if not os.path.isfile(source_filepath):
@@ -51,8 +53,9 @@ class PlainTextImporter:
             raise PlainTextImportError(f"Empty source: {source_filepath}")
 
         content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        record_id = content_hash[:16]
-        object_id = f"text_{record_id}"
+        # Connect supplies the canonical owner because its file is temporary.
+        record_id = scoped_source_id or file_owner(source_filepath)
+        object_id = text_object_id(record_id)
         title = _title(source_filepath, text)
         platform = source_platform or self.source_platform
         now = datetime.now(timezone.utc).isoformat()
@@ -63,7 +66,8 @@ class PlainTextImporter:
             provenance=Provenance(
                 source_platform=platform,
                 source_file=source_filepath,
-                source_record_ids=[record_id],
+                source_record_ids=(["src:" + record_id] if scoped_source_id else
+                                   [record_id, "src:" + record_id]),
                 tenant_id=tenant_id,
                 silo_id=silo_id,
             ),

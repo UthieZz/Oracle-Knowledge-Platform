@@ -143,19 +143,13 @@ class KnowledgeAccumulator:
                 event.tenant_id,
                 event.silo_id,
                 source_platform=event.source,
+                scoped_source_id=scoped_id,
             )
         finally:
             Path(path).unlink(missing_ok=True)
 
         obj = imported.objects[0]
-        # Inject stable scoped source identity so delete can find it later.
-        marker = f"src:{scoped_id}"
-        if marker not in obj.provenance.source_record_ids:
-            obj.provenance.source_record_ids.append(marker)
-
-        # Remove prior version of the same scoped source object, if any.
-        # Filter by the scoped marker rather than object_id because object_id
-        # is derived from content hash and is not unique across different paths.
+        # Match older content-derived rows and new stable IDs by provenance.
         prior_marker = f"src:{scoped_id}"
         self.package.objects = [
             o for o in self.package.objects

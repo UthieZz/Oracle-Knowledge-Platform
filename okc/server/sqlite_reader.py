@@ -39,6 +39,20 @@ class SQLiteKnowledgeReader:
         except sqlite3.Error:
             return False
 
+    @staticmethod
+    def _visibility(conn: sqlite3.Connection) -> str:
+        # Older read-only databases predate the reservation table.
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='revoked_identities'"
+        ).fetchone():
+            return ""
+        return """AND NOT EXISTS (
+            SELECT 1 FROM revoked_identities AS r
+            WHERE r.tenant_id=knowledge_objects.tenant_id
+              AND r.silo_id=knowledge_objects.silo_id
+              AND r.kind='quarantine' AND r.identity_id=knowledge_objects.object_id
+        )"""
+
     def list_knowledge_objects(
         self,
         tenant_id: str,
@@ -56,11 +70,12 @@ class SQLiteKnowledgeReader:
                 return []
             cur = conn.cursor()
             cur.execute(
-                """
+                f"""
                 SELECT object_id, tenant_id, silo_id, source_platform, title, content,
                        raw_json, created_at
                 FROM knowledge_objects
                 WHERE tenant_id = ? AND silo_id = ?
+                  {self._visibility(conn)}
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
@@ -140,11 +155,12 @@ class SQLiteKnowledgeReader:
             term = f"%{(query or '').strip()}%"
             cur = conn.cursor()
             cur.execute(
-                """
+                f"""
                 SELECT object_id, tenant_id, silo_id, source_platform, title, content,
                        created_at
                 FROM knowledge_objects
                 WHERE tenant_id = ? AND silo_id = ?
+                  {self._visibility(conn)}
                   AND (title LIKE ? OR content LIKE ?)
                 ORDER BY created_at DESC
                 LIMIT ?
